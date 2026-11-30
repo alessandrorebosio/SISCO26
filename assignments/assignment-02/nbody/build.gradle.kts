@@ -34,6 +34,8 @@ dependencies {
     // Annotations to suppress SpotBugs warnings (e.g. @SuppressFBWarnings)
     compileOnly("com.github.spotbugs:spotbugs-annotations:$spotbugsVersion")
 
+    implementation("com.google.guava:guava:33.8.0-jre")
+
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

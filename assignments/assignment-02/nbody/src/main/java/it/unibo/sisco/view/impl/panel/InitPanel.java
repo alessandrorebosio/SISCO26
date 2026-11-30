@@ -4,6 +4,7 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.text.ParseException;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import javax.swing.Box;
@@ -33,10 +34,13 @@ public final class InitPanel extends JPanel {
     private static final int MIN_VALUE = 1;
     private static final int STEP = 1;
     private static final float TITLE_FONT_SIZE = 24f;
+    private static final int DEFAULT_THREAD_NUMBER = Runtime.getRuntime().availableProcessors() + 1;
 
     private final JComboBox<SimulatorTypes> simulators;
     private final JSpinner bodiesNumber;
     private final JSpinner iterationsNumber;
+    private final JLabel threadNumberLabel;
+    private final JSpinner threadNumber;
     private final transient Consumer<Configuration> onConfirm;
 
     /**
@@ -53,6 +57,11 @@ public final class InitPanel extends JPanel {
         this.bodiesNumber.setValue(DEFAULT_BODIES);
         this.iterationsNumber = createNumberSpinner();
         this.iterationsNumber.setValue(DEFAULT_ITERATIONS);
+        this.threadNumberLabel = new JLabel("Threads number");
+        this.threadNumber = createNumberSpinner();
+        this.threadNumber.setValue(DEFAULT_THREAD_NUMBER);
+        this.updateThreadVisibility();
+        this.simulators.addItemListener(e -> this.updateThreadVisibility());
 
         final JLabel title = new JLabel("N-Body graphical simulator", SwingConstants.CENTER);
         title.setFont(title.getFont().deriveFont(Font.BOLD, TITLE_FONT_SIZE));
@@ -65,6 +74,8 @@ public final class InitPanel extends JPanel {
         form.add(this.bodiesNumber);
         form.add(new JLabel("Iterations number:"));
         form.add(this.iterationsNumber);
+        form.add(this.threadNumberLabel);
+        form.add(this.threadNumber);
         // Prevents BoxLayout from stretching the form to the full panel width
         form.setMaximumSize(form.getPreferredSize());
         form.setAlignmentX(CENTER_ALIGNMENT);
@@ -96,11 +107,19 @@ public final class InitPanel extends JPanel {
     private void confirm() {
         commit(this.bodiesNumber);
         commit(this.iterationsNumber);
+        final Optional<Integer> threadsNumber;
+        if (((SimulatorTypes) this.simulators.getSelectedItem()).isThreadNumberConfigurable()) {
+            threadsNumber = Optional.of((Integer)this.threadNumber.getValue());
+        } else {
+            threadsNumber = Optional.empty();
+        }
+        commit(this.threadNumber);
         this.onConfirm.accept(new Configuration(
             (SimulatorTypes) this.simulators.getSelectedItem(),
             ((Number) this.bodiesNumber.getValue()).intValue(),
-            ((Number) this.iterationsNumber.getValue()).intValue())
-        );
+            ((Number) this.iterationsNumber.getValue()).intValue(),
+            threadsNumber
+        ));
     }
 
     /*
@@ -113,5 +132,13 @@ public final class InitPanel extends JPanel {
         } catch (final ParseException e) {
             ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setValue(spinner.getValue());
         }
+    }
+
+    private void updateThreadVisibility() {
+        final boolean visible = this.simulators
+            .getItemAt(this.simulators.getSelectedIndex())
+            .isThreadNumberConfigurable();
+        this.threadNumberLabel.setVisible(visible);
+        this.threadNumber.setVisible(visible);
     }
 }

@@ -26,6 +26,7 @@ public final class ConsoleSimulationView implements SimulationView {
     private final Controller controller;
     private final int nBodies;
     private final int iterations;
+    private final int threadsNumber;
 
     /**
      * Creates a console view connected to the given controller.
@@ -33,11 +34,13 @@ public final class ConsoleSimulationView implements SimulationView {
      * @param controller the controller used to select the simulator
      * @param nBodies the number of bodies in the simulation
      * @param iterations the number of simulation iterations
+     * @param threadNumber the thread count used when the selected simulator supports configuration
      */
-    public ConsoleSimulationView(final Controller controller, final int nBodies, final int iterations) {
+    public ConsoleSimulationView(final Controller controller, final int nBodies, final int iterations, final int threadNumber) {
         this.controller = controller;
         this.nBodies = nBodies;
         this.iterations = iterations;
+        this.threadsNumber = threadNumber;
     }
 
     @Override
@@ -51,9 +54,15 @@ public final class ConsoleSimulationView implements SimulationView {
         try (Scanner sc = new Scanner(System.in, StandardCharsets.UTF_8)) {
             sim = simulators[readChoice(sc, simulators.length) - 1];
         }
+        final Optional<Integer> tNum;
+        if (sim.isThreadNumberConfigurable()) {
+            tNum = Optional.of(this.threadsNumber);
+        } else {
+            tNum = Optional.empty();
+        }
         this.controller.handleEvent(
             SimulationEvents.SET_CONFIGURATION,
-            Optional.of(new Configuration(sim, this.nBodies, this.iterations))
+            Optional.of(new Configuration(sim, this.nBodies, this.iterations, tNum))
         );
         this.controller.handleEvent(SimulationEvents.START, Optional.empty());
     }

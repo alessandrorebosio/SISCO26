@@ -41,10 +41,14 @@ public final class ExecutorsNBodySimulation extends AbstractNBodySimulation {
     public ExecutorsNBodySimulation(final List<? extends Body> bodies, final double dt, final int numThreads) {
         super(bodies, dt);
         this.blocks = this.splitIntoBlocks(numThreads);
-        this.pool = Executors.newFixedThreadPool(this.blocks.size(),
-                Thread.ofPlatform().name("NBodyExecutor-", 0).daemon()
-                        .uncaughtExceptionHandler((t, e) -> this.taskFailed(e))
-                        .factory());
+        this.pool = Executors.newFixedThreadPool(
+            this.blocks.size(),
+            Thread.ofPlatform()
+                .name("NBodyExecutor-", 0)
+                .daemon()
+                .uncaughtExceptionHandler((t, e) -> this.taskFailed(e))
+                .factory()
+        );
     }
 
     /**

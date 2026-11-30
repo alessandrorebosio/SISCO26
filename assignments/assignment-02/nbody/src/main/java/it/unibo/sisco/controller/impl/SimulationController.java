@@ -104,10 +104,11 @@ public final class SimulationController implements Controller {
                 this.configure();
                 if (this.view != null) {
                     this.view.display(
-                            this.simulator.getBodies(),
-                            this.simulator.getTotalComputeNanos(),
-                            this.simulator.getVirtualTime(),
-                            this.simulator.getIteration());
+                        this.simulator.getBodies(),
+                        this.simulator.getTotalComputeNanos(),
+                        this.simulator.getVirtualTime(),
+                        this.simulator.getIteration()
+                    );
                 }
                 this.state = ControllerState.CONFIGURED;
                 break;
@@ -137,10 +138,11 @@ public final class SimulationController implements Controller {
         this.simulator.step();
         if (this.view != null) {
             this.view.display(
-                    this.simulator.getBodies(),
-                    this.simulator.getTotalComputeNanos(),
-                    this.simulator.getVirtualTime(),
-                    this.simulator.getIteration());
+                this.simulator.getBodies(),
+                this.simulator.getTotalComputeNanos(),
+                this.simulator.getVirtualTime(),
+                this.simulator.getIteration()
+            );
         }
     }
 
@@ -182,11 +184,10 @@ public final class SimulationController implements Controller {
 
     private void configure() {
         final List<Body> bodies = BodySets.random(this.config.bodies());
-        final int threads = Runtime.getRuntime().availableProcessors();
         final NBodySimulation configuredSimulator = switch (this.config.simulator()) {
             case SimulatorTypes.SEQUENTIAL -> new SequentialNBodySimulation(bodies);
-            case SimulatorTypes.N_SYSTEM_THREAD -> new ThreadNBodySimulation(bodies, threads);
-            case SimulatorTypes.EXECUTORS -> new ExecutorsNBodySimulation(bodies, threads);
+            case SimulatorTypes.N_SYSTEM_THREAD -> new ThreadNBodySimulation(bodies, this.config.threadsNumber().get());
+            case SimulatorTypes.EXECUTORS -> new ExecutorsNBodySimulation(bodies, this.config.threadsNumber().get());
         };
         if (this.view != null) {
             this.view.selectedConfiguration(this.config);

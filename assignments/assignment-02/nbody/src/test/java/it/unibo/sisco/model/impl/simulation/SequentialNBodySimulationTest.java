@@ -17,12 +17,12 @@ import org.junit.jupiter.api.Test;
 class SequentialNBodySimulationTest extends AbstractNBodySimulationTest {
 
     @Override
-    protected AbstractNBodySimulation create(final List<? extends Body> bodies, final double dt) {
+    protected AbstractNBodySimulation create(final List<Body> bodies, final double dt) {
         return new SequentialNBodySimulation(bodies, dt);
     }
 
     @Override
-    protected AbstractNBodySimulation createWithDefaultTimeStep(final List<? extends Body> bodies) {
+    protected AbstractNBodySimulation createWithDefaultTimeStep(final List<Body> bodies) {
         return new SequentialNBodySimulation(bodies);
     }
 

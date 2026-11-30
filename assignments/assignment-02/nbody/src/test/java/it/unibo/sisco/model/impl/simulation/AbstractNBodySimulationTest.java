@@ -39,7 +39,7 @@ abstract class AbstractNBodySimulationTest {
      * @param dt     the virtual time elapsed at each step
      * @return the simulation
      */
-    protected abstract AbstractNBodySimulation create(List<? extends Body> bodies, double dt);
+    protected abstract AbstractNBodySimulation create(List<Body> bodies, double dt);
 
     /**
      * Builds the simulation under test with its default time step.
@@ -47,7 +47,7 @@ abstract class AbstractNBodySimulationTest {
      * @param bodies the bodies of the simulation
      * @return the simulation
      */
-    protected abstract AbstractNBodySimulation createWithDefaultTimeStep(List<? extends Body> bodies);
+    protected abstract AbstractNBodySimulation createWithDefaultTimeStep(List<Body> bodies);
 
     @Test
     void initialStateHasNoStepsAndZeroTime() {

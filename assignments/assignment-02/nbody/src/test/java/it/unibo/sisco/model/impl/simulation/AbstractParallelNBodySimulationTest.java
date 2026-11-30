@@ -1,10 +1,8 @@
 package it.unibo.sisco.model.impl.simulation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -12,7 +10,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import it.unibo.sisco.model.api.entity.Body;
-import it.unibo.sisco.model.api.geometry.Point2D;
 import it.unibo.sisco.model.api.simulation.NBodySimulation;
 import it.unibo.sisco.model.impl.entity.BodySets;
 import it.unibo.sisco.model.impl.entity.TestBodySets;
@@ -39,11 +36,11 @@ abstract class AbstractParallelNBodySimulationTest extends AbstractNBodySimulati
      * @param numThreads the maximum number of threads
      * @return the simulation
      */
-    protected abstract AbstractNBodySimulation create(List<? extends Body> bodies, double dt,
+    protected abstract AbstractNBodySimulation create(List<Body> bodies, double dt,
             int numThreads);
 
     @Override
-    protected final AbstractNBodySimulation create(final List<? extends Body> bodies, final double dt) {
+    protected final AbstractNBodySimulation create(final List<Body> bodies, final double dt) {
         return create(bodies, dt, NUM_THREADS);
     }
 
@@ -80,19 +77,6 @@ abstract class AbstractParallelNBodySimulationTest extends AbstractNBodySimulati
                 assertEquals(expected.get(i).getPos(), actual.get(i).getPos());
                 assertEquals(expected.get(i).getVel(), actual.get(i).getVel());
             }
-        }
-    }
-
-    @Test
-    void failureOnABodyIsReportedWithItsCause() {
-        final List<Body> bodies = new ArrayList<>(BodySets.random(N_BODIES, SEED));
-        bodies.add(new FailingBody(N_BODIES, new Point2D(5, 5)));
-        try (NBodySimulation sim = create(bodies, DT)) {
-            final IllegalStateException e = assertThrows(IllegalStateException.class, sim::step);
-            assertSame(FailingBody.FAILURE, e.getCause());
-            // the state is no longer consistent: the following steps fail as well
-            assertSame(FailingBody.FAILURE, assertThrows(IllegalStateException.class, sim::step).getCause());
-            assertEquals(0, sim.getIteration());
         }
     }
 

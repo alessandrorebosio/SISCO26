@@ -9,6 +9,8 @@ import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.model.api.geometry.Point2D;
 import it.unibo.sisco.model.api.geometry.Vector2D;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class PointMassBodyTest {
@@ -84,6 +86,25 @@ class PointMassBodyTest {
         final Body a = new PointMassBody(0, new Point2D(1, 1), Vector2D.ZERO, 0.1, 1);
         final Body b = new PointMassBody(1, new Point2D(1, 1), Vector2D.ZERO, 0.1, 1);
         assertThrows(ArithmeticException.class, () -> a.computeGForceBy(b));
+    }
+
+    @Test
+    void totalForceIsTheSumOfTheSingleForces() {
+        final Body a = new PointMassBody(0, new Point2D(0.1, -0.2), Vector2D.ZERO, 0.1, 3);
+        final Body b = new PointMassBody(1, new Point2D(0.7, 0.4), Vector2D.ZERO, 0.1, 5);
+        final Body c = new PointMassBody(2, new Point2D(-0.6, 0.3), Vector2D.ZERO, 0.1, 2);
+        final Vector2D expected = a.computeGForceBy(b).sum(a.computeGForceBy(c));
+        final Vector2D total = a.computeTotalGForceBy(List.of(a, b, c));
+        assertEquals(expected.x(), total.x(), DELTA);
+        assertEquals(expected.y(), total.y(), DELTA);
+    }
+
+    @Test
+    void totalForceIgnoresBodiesInTheSamePosition() {
+        final Body a = new PointMassBody(0, new Point2D(1, 1), Vector2D.ZERO, 0.1, 1);
+        final Body samePosition = new PointMassBody(1, new Point2D(1, 1), Vector2D.ZERO, 0.1, 1);
+        assertEquals(Vector2D.ZERO, a.computeTotalGForceBy(List.of(a, samePosition)));
+        assertEquals(Vector2D.ZERO, a.computeTotalGForceBy(List.of()));
     }
 
     @Test

@@ -8,6 +8,7 @@ import it.unibo.sisco.model.api.simulation.NBodySimulation;
 import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.model.api.geometry.Point2D;
 import it.unibo.sisco.model.api.geometry.Vector2D;
+import it.unibo.sisco.model.impl.entity.BodySets;
 import it.unibo.sisco.model.impl.entity.TestBodySets;
 import it.unibo.sisco.model.impl.entity.PointMassBody;
 
@@ -19,8 +20,7 @@ import org.junit.jupiter.api.Timeout;
 
 /**
  * Tests shared by every {@link AbstractNBodySimulation}: each subclass only
- * says
- * how to build the simulation under test. A test that does not end within the
+ * says how to build the simulation under test. A test that does not end within the
  * timeout is likely stuck on a synchronisation bug.
  */
 @Timeout(value = 10, unit = TimeUnit.SECONDS)
@@ -29,6 +29,8 @@ abstract class AbstractNBodySimulationTest {
     private static final double DELTA = 1e-12;
     private static final double DT = 0.01;
     private static final int STEPS = 100;
+    private static final int N_BODIES = 50;
+    private static final long SEED = 7;
 
     /**
      * Builds the simulation under test.
@@ -49,7 +51,7 @@ abstract class AbstractNBodySimulationTest {
 
     @Test
     void initialStateHasNoStepsAndZeroTime() {
-        try (final NBodySimulation sim = create(TestBodySets.threeBodies(), DT)) {
+        try (NBodySimulation sim = create(TestBodySets.threeBodies(), DT)) {
             assertEquals(3, sim.getNumBodies());
             assertEquals(0, sim.getIteration());
             assertEquals(0, sim.getVirtualTime(), DELTA);
@@ -58,7 +60,7 @@ abstract class AbstractNBodySimulationTest {
 
     @Test
     void defaultTimeStepIsUsed() {
-        try (final AbstractNBodySimulation sim = createWithDefaultTimeStep(TestBodySets.twoBodies())) {
+        try (AbstractNBodySimulation sim = createWithDefaultTimeStep(TestBodySets.twoBodies())) {
             sim.step();
             assertEquals(AbstractNBodySimulation.DEFAULT_DT, sim.getVirtualTime(), DELTA);
         }
@@ -66,7 +68,7 @@ abstract class AbstractNBodySimulationTest {
 
     @Test
     void everyStepAdvancesIterationAndVirtualTime() {
-        try (final NBodySimulation sim = create(TestBodySets.threeBodies(), DT)) {
+        try (NBodySimulation sim = create(TestBodySets.threeBodies(), DT)) {
             for (int i = 0; i < STEPS; i++) {
                 sim.step();
             }
@@ -83,9 +85,32 @@ abstract class AbstractNBodySimulationTest {
     }
 
     @Test
+    void simulationWithoutBodiesCanStep() {
+        try (NBodySimulation sim = create(List.of(), DT)) {
+            sim.step();
+            assertEquals(0, sim.getNumBodies());
+            assertEquals(1, sim.getIteration());
+        }
+    }
+
+    @Test
+    void blocksAreAtMostTheThreadsAndCoverEveryBody() {
+        try (AbstractNBodySimulation sim = create(BodySets.random(N_BODIES, SEED), DT);
+                AbstractNBodySimulation few = create(TestBodySets.threeBodies(), DT);
+                AbstractNBodySimulation empty = create(List.of(), DT)) {
+            final List<List<Body>> blocks = sim.splitIntoBlocks(7);
+            assertEquals(7, blocks.size());
+            assertEquals(sim.getBodies(), blocks.stream().flatMap(List::stream).toList());
+            assertEquals(3, few.splitIntoBlocks(8).size());
+            assertEquals(1, empty.splitIntoBlocks(8).size());
+            assertThrows(IllegalArgumentException.class, () -> sim.splitIntoBlocks(0));
+        }
+    }
+
+    @Test
     void bodiesAreCopiedAndUnmodifiable() {
         final List<Body> bodies = new ArrayList<>(TestBodySets.twoBodies());
-        try (final NBodySimulation sim = create(bodies, DT)) {
+        try (NBodySimulation sim = create(bodies, DT)) {
             bodies.clear();
             assertEquals(2, sim.getNumBodies());
             assertThrows(UnsupportedOperationException.class, () -> sim.getBodies().clear());
@@ -95,7 +120,7 @@ abstract class AbstractNBodySimulationTest {
     @Test
     void isolatedBodyMovesInAStraightLine() {
         final Body b = new PointMassBody(0, new Point2D(0, 0), new Vector2D(1, -2), 0.1, 1);
-        try (final NBodySimulation sim = create(List.of(b), DT)) {
+        try (NBodySimulation sim = create(List.of(b), DT)) {
             for (int i = 0; i < STEPS; i++) {
                 sim.step();
             }
@@ -111,7 +136,7 @@ abstract class AbstractNBodySimulationTest {
         final Body left = bodies.get(0);
         final Body right = bodies.get(1);
         final double initialDistance = left.getDistanceFrom(right);
-        try (final NBodySimulation sim = create(bodies, DT)) {
+        try (NBodySimulation sim = create(bodies, DT)) {
             for (int i = 0; i < STEPS; i++) {
                 sim.step();
             }
@@ -132,7 +157,7 @@ abstract class AbstractNBodySimulationTest {
          */
         final Body a = new PointMassBody(0, new Point2D(-0.5, 0), new Vector2D(10, 0), 0.1, 1);
         final Body b = new PointMassBody(1, new Point2D(0.5, 0), Vector2D.ZERO, 0.1, 1);
-        try (final NBodySimulation sim = create(List.of(a, b), DT)) {
+        try (NBodySimulation sim = create(List.of(a, b), DT)) {
             sim.step();
             final double expectedSpeed = 1 * 0.001 / (1.0 * 1.0) * DT;
             assertEquals(-expectedSpeed, b.getVel().x(), DELTA);
@@ -143,7 +168,7 @@ abstract class AbstractNBodySimulationTest {
     void bodiesInTheSamePositionDoNotBreakTheSimulation() {
         final Body a = new PointMassBody(0, new Point2D(0, 0), Vector2D.ZERO, 0.1, 1);
         final Body b = new PointMassBody(1, new Point2D(0, 0), Vector2D.ZERO, 0.1, 1);
-        try (final NBodySimulation sim = create(List.of(a, b), DT)) {
+        try (NBodySimulation sim = create(List.of(a, b), DT)) {
             sim.step();
             assertEquals(Vector2D.ZERO, a.getVel());
             assertEquals(Vector2D.ZERO, b.getVel());

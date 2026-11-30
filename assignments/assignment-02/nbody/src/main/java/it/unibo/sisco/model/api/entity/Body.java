@@ -77,8 +77,9 @@ public interface Body {
 
     /**
      * Computes the total gravitational force exerted on this body by the given
-     * bodies. The bodies in the same position as this one, this body included,
-     * exert no force. Only the positions are read, nothing is written.
+     * bodies, that is the sum of {@link #computeGForceBy(Body)} over them. The
+     * bodies in the same position as this one, this body included, exert no
+     * force. Only the positions are read, nothing is written.
      *
      * @param bodies the bodies that exert the force
      * @return the total force on this body

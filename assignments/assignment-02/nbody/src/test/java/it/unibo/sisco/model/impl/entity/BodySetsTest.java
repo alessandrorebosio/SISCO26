@@ -23,6 +23,11 @@ class BodySetsTest {
     }
 
     @Test
+    void negativeSizeIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> BodySets.random(-1, SEED));
+    }
+
+    @Test
     void randomSetHasDistinctIds() {
         final List<Body> bodies = BodySets.random(N_BODIES, SEED);
         assertEquals(N_BODIES, bodies.stream().map(Body::getId).collect(Collectors.toSet()).size());

@@ -31,7 +31,7 @@ public final class ThreadNBodySimulation extends AbstractNBodySimulation {
      * Builds a simulation over a set of bodies, with the given time step, and
      * starts its workers, each on its own thread. At most {@code numThreads}
      * threads are created: if there are fewer bodies than threads, one thread is
-     * created for each body.
+     * created for each body, or one thread if the body list is empty.
      *
      * @param bodies     the bodies of the simulation
      * @param dt         the virtual time elapsed at each step
@@ -39,15 +39,21 @@ public final class ThreadNBodySimulation extends AbstractNBodySimulation {
      * @throws IllegalArgumentException if {@code dt} or {@code numThreads} is not
      *                                  positive
      */
-    public ThreadNBodySimulation(final List<? extends Body> bodies, final double dt, final int numThreads) {
+    public ThreadNBodySimulation(final List<Body> bodies, final double dt, final int numThreads) {
         super(bodies, dt);
         final List<List<Body>> blocks = this.splitIntoBlocks(numThreads);
         this.stepBarrier = new MonitorBarrier(blocks.size() + 1);
         final Barrier phaseBarrier = new MonitorBarrier(blocks.size());
         this.workers = IntStream.range(0, blocks.size())
-                .<Worker>mapToObj(i -> new BodyWorker("BodyWorker-" + i, blocks.get(i), this.stepBarrier,
-                        phaseBarrier, this::updateVelocity, this::updatePosition, this::recordFailure))
-                .toList();
+            .<Worker>mapToObj(i -> new BodyWorker(
+                "BodyWorker-" + i,
+                blocks.get(i),
+                this.stepBarrier,
+                phaseBarrier,
+                this::updateVelocity,
+                this::updatePosition,
+                this::recordFailure)
+            ).toList();
         this.workers.forEach(Worker::start);
     }
 
@@ -58,7 +64,7 @@ public final class ThreadNBodySimulation extends AbstractNBodySimulation {
      * @param numThreads the maximum number of threads
      * @throws IllegalArgumentException if {@code numThreads} is not positive
      */
-    public ThreadNBodySimulation(final List<? extends Body> bodies, final int numThreads) {
+    public ThreadNBodySimulation(final List<Body> bodies, final int numThreads) {
         this(bodies, DEFAULT_DT, numThreads);
     }
 

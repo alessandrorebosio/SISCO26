@@ -39,7 +39,7 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
      * @param dt     the virtual time elapsed at each step
      * @throws IllegalArgumentException if {@code dt} is not positive
      */
-    protected AbstractNBodySimulation(final List<? extends Body> bodies, final double dt) {
+    protected AbstractNBodySimulation(final List<Body> bodies, final double dt) {
         if (dt <= 0) {
             throw new IllegalArgumentException("The time step must be positive: " + dt);
         }

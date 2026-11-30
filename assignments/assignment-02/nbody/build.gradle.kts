@@ -105,3 +105,21 @@ tasks.jacocoTestReport {
         html.required = true
     }
 }
+
+tasks.register<JavaCompile>("compileJpf") {
+    source = fileTree("src/main/java") {
+        include("it/unibo/sisco/model/api/**")
+        include("it/unibo/sisco/model/exceptions/**")
+        include("it/unibo/sisco/model/impl/barrier/**")
+        include("it/unibo/sisco/model/impl/body/**")
+        include("it/unibo/sisco/model/impl/geometry/**")
+        include("it/unibo/sisco/model/impl/simulation/AbstractNBodySimulation.java")
+        include("it/unibo/sisco/model/impl/simulation/SequentialNBodySimulation.java")
+        include("it/unibo/sisco/model/impl/simulation/NThreadNBodySimulation.java")
+        include("it/unibo/sisco/model/impl/simulation/FixedThreadNBodySimulation.java")
+        include("it/unibo/sisco/JPFVerificationMain.java")
+    }
+    classpath = files()
+    destinationDirectory.set(layout.buildDirectory.dir("jpf-classes"))
+    options.release.set(11)
+}

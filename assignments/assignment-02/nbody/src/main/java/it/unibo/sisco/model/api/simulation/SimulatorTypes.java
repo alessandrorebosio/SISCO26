@@ -1,7 +1,8 @@
 package it.unibo.sisco.model.api.simulation;
 
 /**
- * Available implementations for running an N-body simulation.
+ * Available implementations for running an N-body simulation. Parallel implementations allow
+ * the number of threads to be configured.
  */
 public enum SimulatorTypes {
     /**
@@ -9,11 +10,11 @@ public enum SimulatorTypes {
      */
     SEQUENTIAL("Sequential", false),
     /**
-     * Runs the simulation using dedicated system threads.
+     * Runs the simulation using a configurable number of dedicated system threads.
      */
-    N_SYSTEM_THREAD("N. system thread", true),
+    SYSTEM_THREAD("System thread", true),
     /**
-     * Runs the simulation using the Java Executor Framework.
+     * Runs the simulation using a configurable number of threads in the Java Executor Framework.
      */
     EXECUTORS("Executor framework", true);
 

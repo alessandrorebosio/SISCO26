@@ -186,7 +186,7 @@ public final class SimulationController implements Controller {
         final List<Body> bodies = BodySets.random(this.config.bodies());
         final NBodySimulation configuredSimulator = switch (this.config.simulator()) {
             case SimulatorTypes.SEQUENTIAL -> new SequentialNBodySimulation(bodies);
-            case SimulatorTypes.N_SYSTEM_THREAD -> new ThreadNBodySimulation(bodies, this.config.threadsNumber().get());
+            case SimulatorTypes.SYSTEM_THREAD -> new ThreadNBodySimulation(bodies, this.config.threadsNumber().get());
             case SimulatorTypes.EXECUTORS -> new ExecutorsNBodySimulation(bodies, this.config.threadsNumber().get());
         };
         if (this.view != null) {

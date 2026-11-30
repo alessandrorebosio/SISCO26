@@ -32,8 +32,6 @@ public final class DrawPanel extends JPanel {
     private static final double ZOOM_IN = 1.1;
     private static final double ZOOM_OUT = 0.9;
     private static final int MARGIN = 20;
-    private static final int TEXT_X = 2;
-    private static final int COMMANDS_Y = 20;
 
     private transient List<BodyShape> shapes = List.of();
     private double scale = 1;
@@ -105,7 +103,5 @@ public final class DrawPanel extends JPanel {
             final int y = (int) (centerY - b.y() * k) - radius;
             g2.drawOval(x, y, radius * 2, radius * 2);
         }
-
-        g2.drawString("Zoom: UP / DOWN", TEXT_X, COMMANDS_Y);
     }
 }

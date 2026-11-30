@@ -15,8 +15,8 @@ import it.unibo.sisco.view.api.SimulationView;
 
 /**
  * Console implementation of {@link SimulationView}: it asks on standard input
- * which simulator to use, starts the simulation and prints the configuration
- * and the elapsed time on standard output.
+ * which simulator to use, starts the simulation with the configured thread count
+ * when supported, and prints the configuration and elapsed time on standard output.
  */
 @SuppressWarnings("PMD.SystemPrintln") // a console view writes on standard output by design
 public final class ConsoleSimulationView implements SimulationView {

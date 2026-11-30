@@ -80,7 +80,7 @@ public final class OptionPanel extends JPanel {
         // CONFIGURATIONS
         sidebarContent.add(new JLabel("CONFIGURATIONS"));
         sidebarContent.add(Box.createVerticalStrut(BUTTON_GAP));
-        sidebarContent.add(new JLabel("Simulator:"));
+        sidebarContent.add(new JLabel("Simulator: "));
         sidebarContent.add(new JLabel(configuration.simulator().toString()));
         sidebarContent.add(new JLabel("Bodies:"));
         sidebarContent.add(new JLabel(String.valueOf(configuration.bodies())));
@@ -105,7 +105,14 @@ public final class OptionPanel extends JPanel {
         sidebarContent.add(this.statusLabel);
         sidebarContent.add(this.elapsedTimeLabel);
 
+        // ZOOM LABEL
+        final JLabel zoomLabel = new JLabel("Zoom: UP / DOWN arrows");
+        zoomLabel.setBorder(
+            BorderFactory.createEmptyBorder(OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING)
+        );
+
         this.add(sidebarContent, BorderLayout.NORTH);
+        this.add(zoomLabel, BorderLayout.SOUTH);
         updateControls();
     }
 

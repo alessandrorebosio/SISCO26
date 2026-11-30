@@ -18,7 +18,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 
 import it.unibo.sisco.controller.api.Configuration;
-import it.unibo.sisco.controller.api.SimulatorTypes;
+import it.unibo.sisco.model.api.simulation.SimulatorTypes;
 
 /**
  * Panel displayed while the simulation is being initialized.

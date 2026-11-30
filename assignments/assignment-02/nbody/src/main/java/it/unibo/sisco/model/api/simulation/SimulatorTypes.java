@@ -1,4 +1,4 @@
-package it.unibo.sisco.controller.api;
+package it.unibo.sisco.model.api.simulation;
 
 /**
  * Available implementations for running an N-body simulation.

@@ -8,8 +8,8 @@ import java.util.Scanner;
 import it.unibo.sisco.controller.api.Configuration;
 import it.unibo.sisco.controller.api.Controller;
 import it.unibo.sisco.controller.api.SimulationEvents;
-import it.unibo.sisco.controller.api.SimulatorTypes;
 import it.unibo.sisco.model.api.entity.Body;
+import it.unibo.sisco.model.api.simulation.SimulatorTypes;
 import it.unibo.sisco.view.api.SimulationView;
 
 /**

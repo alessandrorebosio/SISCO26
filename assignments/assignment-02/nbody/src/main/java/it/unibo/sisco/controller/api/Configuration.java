@@ -1,5 +1,7 @@
 package it.unibo.sisco.controller.api;
 
+import it.unibo.sisco.model.api.simulation.SimulatorTypes;
+
 /**
  * Configuration of a simulation, as chosen by the user.
  *

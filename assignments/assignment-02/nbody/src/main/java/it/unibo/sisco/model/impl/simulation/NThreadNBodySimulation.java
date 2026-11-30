@@ -1,5 +1,6 @@
 package it.unibo.sisco.model.impl.simulation;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BrokenBarrierException;
 
@@ -45,16 +46,18 @@ public final class NThreadNBodySimulation extends AbstractNBodySimulation {
     public NThreadNBodySimulation(final List<? extends Body> bodies, final double dt) {
         super(bodies, dt);
         this.barrier = new MonitorBarrier(getBodies().size() + 1);
-        this.workers = getBodies().stream()
-                .map(BodyWorker::new)
-                .toList();
         /*
-         * final List<BodyWorker> list = new ArrayList<>();
-         * for (final Body body : getBodies()) {
-         * list.add(new BodyWorker(body));
-         * }
-         * this.workers = List.copyOf(list);
+         * this.workers = getBodies().stream()
+         * .map(BodyWorker::new)
+         * .toList();
          */
+        
+        final List<BodyWorker> list = new ArrayList<>();
+        for (final Body body : getBodies()) {
+        list.add(new BodyWorker(body));
+        }
+        this.workers = List.copyOf(list);
+        
         this.started = false;
     }
 

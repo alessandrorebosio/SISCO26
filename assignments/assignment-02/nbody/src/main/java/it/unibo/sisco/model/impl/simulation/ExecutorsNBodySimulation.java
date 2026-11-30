@@ -5,7 +5,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import it.unibo.sisco.model.api.Body;
+import it.unibo.sisco.model.api.entity.Body;
 
 /**
  * N-body simulation that computes each phase with a pool of executor threads.
@@ -15,31 +15,34 @@ import it.unibo.sisco.model.api.Body;
  */
 public class ExecutorsNBodySimulation extends AbstractNBodySimulation {
 
-    /**
-     * Default virtual time elapsed at each step.
-     */
-    public static final double DEFAULT_DT = 0.001;
     private final int threadNumber;
 
     /**
      * Builds an executor-based simulation over a set of bodies.
      *
-     * @param bodies the bodies of the simulation
-     * @param dt the virtual time elapsed at each step
-     * @throws IllegalArgumentException if {@code dt} is not positive
+     * @param bodies     the bodies of the simulation
+     * @param dt         the virtual time elapsed at each step
+     * @param numThreads the number of threads of the pool
+     * @throws IllegalArgumentException if {@code dt} or {@code numThreads} is not
+     *                                  positive
      */
-    public ExecutorsNBodySimulation(final List<? extends Body> bodies, final double dt) {
+    public ExecutorsNBodySimulation(final List<? extends Body> bodies, final double dt, final int numThreads) {
         super(bodies, dt);
-        this.threadNumber = Runtime.getRuntime().availableProcessors() + 1;
+        if (numThreads < 1) {
+            throw new IllegalArgumentException("The number of threads must be positive: " + numThreads);
+        }
+        this.threadNumber = numThreads;
     }
 
     /**
      * Builds an executor-based simulation using the default time step.
      *
-     * @param bodies the bodies of the simulation
+     * @param bodies     the bodies of the simulation
+     * @param numThreads the number of threads of the pool
+     * @throws IllegalArgumentException if {@code numThreads} is not positive
      */
-    public ExecutorsNBodySimulation(List<? extends Body> bodies) {
-        this(bodies, ExecutorsNBodySimulation.DEFAULT_DT);
+    public ExecutorsNBodySimulation(final List<? extends Body> bodies, final int numThreads) {
+        this(bodies, DEFAULT_DT, numThreads);
     }
 
     @Override
@@ -48,14 +51,14 @@ public class ExecutorsNBodySimulation extends AbstractNBodySimulation {
             final ExecutorService execVel = Executors.newFixedThreadPool(this.threadNumber);
             final ExecutorService execPos = Executors.newFixedThreadPool(this.threadNumber);
         ) {
-            this.bodies.forEach(b ->
-                execVel.submit(() -> updateVelocity(b))
+            this.getBodies().forEach(b ->
+                execVel.submit(() -> this.updateVelocity(b))
             );
             execVel.shutdown();
             execVel.awaitTermination(Long.MAX_VALUE, TimeUnit.SECONDS);
 
-            this.bodies.forEach(b ->
-                execPos.submit(() -> updatePosition(b))
+            this.getBodies().forEach(b ->
+                execPos.submit(() -> this.updatePosition(b))
             );
             execPos.shutdown();
             execPos.awaitTermination(Long.MAX_VALUE, TimeUnit.SECONDS);

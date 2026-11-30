@@ -62,9 +62,9 @@ public final class OptionPanel extends JPanel {
         this.elapsedTimeLabel = new JLabel();
         this.elapsedTimeLabel.setVisible(false);
 
-        this.startButton.addActionListener(e -> dispatch(SimulationEvents.START));
-        this.pauseButton.addActionListener(e -> dispatch(SimulationEvents.PAUSE));
-        this.stepButton.addActionListener(e -> dispatch(SimulationEvents.STEP));
+        this.startButton.addActionListener(e -> this.dispatch(SimulationEvents.START));
+        this.pauseButton.addActionListener(e -> this.dispatch(SimulationEvents.PAUSE));
+        this.stepButton.addActionListener(e -> this.dispatch(SimulationEvents.STEP));
 
         final JPanel controls = new JPanel(new GridLayout(0, 1, 0, BUTTON_GAP));
         controls.setAlignmentX(Component.LEFT_ALIGNMENT);

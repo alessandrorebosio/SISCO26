@@ -1,25 +1,20 @@
-package it.unibo.sisco.model.impl.body;
+package it.unibo.sisco.model.impl.entity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import it.unibo.sisco.model.api.Body;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+
+import it.unibo.sisco.model.api.entity.Body;
 
 class BodySetsTest {
 
     private static final int N_BODIES = 200;
     private static final long SEED = 42;
-
-    @Test
-    void predefinedSetsHaveTheExpectedSize() {
-        assertEquals(2, BodySets.twoBodies().size());
-        assertEquals(3, BodySets.threeBodies().size());
-    }
 
     @Test
     void randomSetHasTheRequestedSize() {

@@ -1,7 +1,7 @@
 package it.unibo.sisco.view.api;
 
 import it.unibo.sisco.controller.api.Configuration;
-import it.unibo.sisco.model.api.Body;
+import it.unibo.sisco.model.api.entity.Body;
 
 import java.util.List;
 

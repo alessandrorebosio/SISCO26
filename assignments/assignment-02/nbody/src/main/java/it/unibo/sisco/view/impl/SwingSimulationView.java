@@ -3,7 +3,7 @@ package it.unibo.sisco.view.impl;
 import it.unibo.sisco.controller.api.Configuration;
 import it.unibo.sisco.controller.api.Controller;
 import it.unibo.sisco.controller.api.SimulationEvents;
-import it.unibo.sisco.model.api.Body;
+import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.view.api.SimulationView;
 import it.unibo.sisco.view.impl.panel.BodyShape;
 import it.unibo.sisco.view.impl.panel.InitPanel;

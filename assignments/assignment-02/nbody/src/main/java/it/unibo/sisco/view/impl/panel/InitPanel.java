@@ -18,7 +18,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 
 import it.unibo.sisco.controller.api.Configuration;
-import it.unibo.sisco.model.api.SimulatorTypes;
+import it.unibo.sisco.controller.api.SimulatorTypes;
 
 /**
  * Panel displayed while the simulation is being initialized.
@@ -72,7 +72,7 @@ public final class InitPanel extends JPanel {
 
         final JButton confirmButton = new JButton("Confirm");
         confirmButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-        confirmButton.addActionListener(e -> confirm());
+        confirmButton.addActionListener(e -> this.confirm());
 
         // Glue at both ends keeps the content vertically centered
         this.add(Box.createVerticalGlue());

@@ -8,8 +8,8 @@ import java.util.Scanner;
 import it.unibo.sisco.controller.api.Configuration;
 import it.unibo.sisco.controller.api.Controller;
 import it.unibo.sisco.controller.api.SimulationEvents;
-import it.unibo.sisco.model.api.Body;
-import it.unibo.sisco.model.api.SimulatorTypes;
+import it.unibo.sisco.controller.api.SimulatorTypes;
+import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.view.api.SimulationView;
 
 /**
@@ -55,7 +55,6 @@ public class ConsoleSimulationView implements SimulationView {
         SimulatorTypes sim = switch (choice) {
             case 1 -> SimulatorTypes.SEQUENTIAL;
             case 2 -> SimulatorTypes.N_SYSTEM_THREAD;
-            case 3 -> SimulatorTypes.FIXED_SYSTEM_THREAD;
             case 4 -> SimulatorTypes.EXECUTORS;
             default -> SimulatorTypes.SEQUENTIAL;
         };
@@ -84,5 +83,4 @@ public class ConsoleSimulationView implements SimulationView {
         System.out.println("Simulation over");
         System.out.printf(Locale.ROOT, "Time elapsed: %.3f s%n", timeElapsedNanos / 1_000_000_000.0);
     }
-
 }

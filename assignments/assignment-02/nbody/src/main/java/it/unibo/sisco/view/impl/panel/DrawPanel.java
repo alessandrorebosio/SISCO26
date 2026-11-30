@@ -50,8 +50,8 @@ public final class DrawPanel extends JPanel {
 
             @Override
             public void actionPerformed(final ActionEvent e) {
-                scale *= ZOOM_IN;
-                repaint();
+                DrawPanel.this.scale *= ZOOM_IN;
+                DrawPanel.this.repaint();
             }
         });
         this.getActionMap().put("zoomOut", new AbstractAction() {
@@ -59,8 +59,8 @@ public final class DrawPanel extends JPanel {
 
             @Override
             public void actionPerformed(final ActionEvent e) {
-                scale *= ZOOM_OUT;
-                repaint();
+                DrawPanel.this.scale *= ZOOM_OUT;
+                DrawPanel.this.repaint();
             }
         });
         this.setFocusable(true);

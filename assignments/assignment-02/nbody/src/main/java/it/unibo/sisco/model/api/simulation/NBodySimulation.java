@@ -1,6 +1,8 @@
-package it.unibo.sisco.model.api;
+package it.unibo.sisco.model.api.simulation;
 
 import java.util.List;
+
+import it.unibo.sisco.model.api.entity.Body;
 
 /**
  * An N-body simulation that advances in discrete steps of virtual time.
@@ -10,7 +12,7 @@ import java.util.List;
  * reads the state between two steps. Implementations may use other threads
  * inside {@link #step()}, but every step is complete when the method returns.
  */
-public interface NBodySimulation {
+public interface NBodySimulation extends AutoCloseable {
 
     /**
      * Executes one step of the simulation: updates the velocity of every body
@@ -63,4 +65,12 @@ public interface NBodySimulation {
      *         the first step
      */
     long getTotalComputeNanos();
+
+    /**
+     * Releases the resources of the simulation, such as its threads. After this
+     * call {@link #step()} must not be called any more, while the state can still
+     * be read. Closing a simulation twice has no effect.
+     */
+    @Override
+    void close();
 }

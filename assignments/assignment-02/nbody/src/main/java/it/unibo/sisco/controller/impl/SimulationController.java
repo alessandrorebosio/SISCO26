@@ -3,14 +3,13 @@ package it.unibo.sisco.controller.impl;
 import it.unibo.sisco.controller.api.Configuration;
 import it.unibo.sisco.controller.api.Controller;
 import it.unibo.sisco.controller.api.SimulationEvents;
-import it.unibo.sisco.model.api.Body;
-import it.unibo.sisco.model.api.NBodySimulation;
-import it.unibo.sisco.model.api.SimulatorTypes;
-import it.unibo.sisco.model.impl.body.BodySets;
+import it.unibo.sisco.controller.api.SimulatorTypes;
+import it.unibo.sisco.model.api.simulation.NBodySimulation;
+import it.unibo.sisco.model.api.entity.Body;
+import it.unibo.sisco.model.impl.entity.BodySets;
 import it.unibo.sisco.model.impl.simulation.ExecutorsNBodySimulation;
-import it.unibo.sisco.model.impl.simulation.FixedThreadNBodySimulation;
-import it.unibo.sisco.model.impl.simulation.NThreadNBodySimulation;
 import it.unibo.sisco.model.impl.simulation.SequentialNBodySimulation;
+import it.unibo.sisco.model.impl.simulation.ThreadNBodySimulation;
 import it.unibo.sisco.view.api.SimulationView;
 
 import java.util.List;
@@ -64,7 +63,8 @@ public final class SimulationController implements Controller {
 
     @Override
     public void run() {
-        if (this.view != null) this.view.init();
+        if (this.view != null)
+            this.view.init();
 
         while (this.state != ControllerState.FINISHED) {
             if (this.state == ControllerState.RUNNING || this.state == ControllerState.STEP) {
@@ -92,7 +92,8 @@ public final class SimulationController implements Controller {
                 this.state = ControllerState.PAUSED;
             }
         }
-        if (this.view != null) this.view.simulationOver(this.simulator.getTotalComputeNanos());
+        if (this.view != null)
+            this.view.simulationOver(this.simulator.getTotalComputeNanos());
     }
 
     private void processEvent(final SimulationEvents event) {
@@ -101,11 +102,10 @@ public final class SimulationController implements Controller {
                 this.configure();
                 if (this.view != null) {
                     this.view.display(
-                        this.simulator.getBodies(),
-                        this.simulator.getTotalComputeNanos(),
-                        this.simulator.getVirtualTime(),
-                        this.simulator.getIteration()
-                    );
+                            this.simulator.getBodies(),
+                            this.simulator.getTotalComputeNanos(),
+                            this.simulator.getVirtualTime(),
+                            this.simulator.getIteration());
                 }
                 this.state = ControllerState.CONFIGURED;
                 break;
@@ -135,21 +135,19 @@ public final class SimulationController implements Controller {
         this.simulator.step();
         if (this.view != null) {
             this.view.display(
-                this.simulator.getBodies(),
-                this.simulator.getTotalComputeNanos(),
-                this.simulator.getVirtualTime(),
-                this.simulator.getIteration()
-            );
+                    this.simulator.getBodies(),
+                    this.simulator.getTotalComputeNanos(),
+                    this.simulator.getVirtualTime(),
+                    this.simulator.getIteration());
         }
     }
 
     @Override
     public void attachView(final SimulationView view) {
-        if (this.view == null) {
-            this.view = view;
-        } else {
+        if (this.view != null) {
             throw new IllegalStateException("View already attached.");
         }
+        this.view = view;
     }
 
     @Override
@@ -182,11 +180,11 @@ public final class SimulationController implements Controller {
 
     private void configure() {
         final List<Body> bodies = BodySets.random(this.config.bodies());
+        final int threads = Runtime.getRuntime().availableProcessors();
         final NBodySimulation configuredSimulator = switch (this.config.simulator()) {
             case SimulatorTypes.SEQUENTIAL -> new SequentialNBodySimulation(bodies);
-            case SimulatorTypes.N_SYSTEM_THREAD -> new NThreadNBodySimulation(bodies);
-            case SimulatorTypes.FIXED_SYSTEM_THREAD -> new FixedThreadNBodySimulation(bodies);
-            case SimulatorTypes.EXECUTORS -> new ExecutorsNBodySimulation(bodies);
+            case SimulatorTypes.N_SYSTEM_THREAD -> new ThreadNBodySimulation(bodies, threads);
+            case SimulatorTypes.EXECUTORS -> new ExecutorsNBodySimulation(bodies, threads);
         };
         if (this.view != null)
             this.view.selectedConfiguration(this.config);

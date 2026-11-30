@@ -1,9 +1,7 @@
 package it.unibo.sisco.model.impl.simulation;
 
-import it.unibo.sisco.model.api.Body;
-import it.unibo.sisco.model.api.NBodySimulation;
-import it.unibo.sisco.model.exceptions.InfiniteForceException;
-import it.unibo.sisco.model.impl.geometry.Vector2D;
+import it.unibo.sisco.model.api.entity.Body;
+import it.unibo.sisco.model.api.simulation.NBodySimulation;
 
 import java.util.List;
 
@@ -30,13 +28,15 @@ import java.util.List;
 public abstract class AbstractNBodySimulation implements NBodySimulation {
 
     /**
-     * List containing the {@link Body} objects to simulate.
+     * Default virtual time elapsed at each step.
      */
-    protected final List<Body> bodies;
+    protected static final double DEFAULT_DT = 0.001;
+
+    private final List<Body> bodies;
     private final double dt;
     private long iteration;
-    private double virtualTime;
-    private long simulationNanos;
+    private double vt;
+    private long computeNanos;
 
     /**
      * Builds a simulation over a set of bodies.
@@ -57,8 +57,8 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
     public final void step() {
         final long start = System.nanoTime();
         this.computeStep();
-        this.simulationNanos += System.nanoTime() - start;
-        this.virtualTime += this.dt;
+        this.computeNanos += System.nanoTime() - start;
+        this.vt += this.dt;
         this.iteration++;
     }
 
@@ -77,8 +77,16 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
      * @param b the body to update
      */
     protected final void updateVelocity(final Body b) {
-        final Vector2D acc = computeTotalForceOn(b).scalarMul(1.0 / b.getMass());
-        b.updateVelocity(acc, dt);
+        b.updateVelocity(b.computeTotalGForceBy(this.bodies).scalarMul(1.0 / b.getMass()), this.dt);
+        // Vector2D totalForce = Vector2D.ZERO;
+        // for (final Body other : this.bodies) {
+        //     // skips b itself and the bodies in its same position, where the force is
+        //     // infinite
+        //     if (b.getDistanceFrom(other) > 0) {
+        //         totalForce = totalForce.sum(b.computeGForceBy(other));
+        //     }
+        // }
+        // b.updateVelocity(totalForce.scalarMul(1.0 / b.getMass()), this.dt);
     }
 
     /**
@@ -88,7 +96,7 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
      * @param b the body to update
      */
     protected final void updatePosition(final Body b) {
-        b.updatePos(dt);
+        b.updatePos(this.dt);
     }
 
     @Override
@@ -103,7 +111,7 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
 
     @Override
     public final double getVirtualTime() {
-        return this.virtualTime;
+        return this.vt;
     }
 
     @Override
@@ -113,30 +121,14 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
 
     @Override
     public final long getTotalComputeNanos() {
-        return this.simulationNanos;
+        return this.computeNanos;
     }
 
     /**
-     * Returns the virtual time elapsed at each step.
-     *
-     * @return the time step
+     * Does nothing: subclasses that use threads release them here.
      */
-    public final double getTimeStep() {
-        return dt;
-    }
-
-    private Vector2D computeTotalForceOn(final Body b) {
-        Vector2D totalForce = Vector2D.ZERO;
-        for (final Body other : bodies) {
-            if (!b.equals(other)) {
-                try {
-                    totalForce = totalForce.sum(b.computeGForceBy(other));
-                } catch (final InfiniteForceException ignored) {
-                    // bodies in the same position: the force is ignored, as in the reference
-                    // version
-                }
-            }
-        }
-        return totalForce;
+    @Override
+    public void close() {
+        // No resources to release by default
     }
 }

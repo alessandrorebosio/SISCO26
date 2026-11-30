@@ -1,7 +1,6 @@
 package it.unibo.sisco.view.impl.panel;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.Locale;
@@ -27,6 +26,7 @@ public final class OptionPanel extends JPanel {
     private static final int OPTIONS_PANEL_WIDTH = 200;
     private static final int BUTTON_GAP = 8;
     private static final int OPTIONS_PADDING = 12;
+    private static final double NANOS_PER_SECOND = 1_000_000_000.0;
 
     private final transient Consumer<SimulationEvents> eventHandler;
     private final JButton startButton;
@@ -67,14 +67,15 @@ public final class OptionPanel extends JPanel {
         this.stepButton.addActionListener(e -> this.dispatch(SimulationEvents.STEP));
 
         final JPanel controls = new JPanel(new GridLayout(0, 1, 0, BUTTON_GAP));
-        controls.setAlignmentX(Component.LEFT_ALIGNMENT);
+        controls.setAlignmentX(LEFT_ALIGNMENT);
         controls.add(this.startButton);
         controls.add(this.pauseButton);
         controls.add(this.stepButton);
 
         final JPanel sidebarContent = new JPanel();
         sidebarContent.setLayout(new BoxLayout(sidebarContent, BoxLayout.Y_AXIS));
-        sidebarContent.setBorder(BorderFactory.createEmptyBorder(OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING));
+        sidebarContent.setBorder(
+            BorderFactory.createEmptyBorder(OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING));
 
         // CONFIGURATIONS
         sidebarContent.add(new JLabel("CONFIGURATIONS"));
@@ -82,9 +83,9 @@ public final class OptionPanel extends JPanel {
         sidebarContent.add(new JLabel("Simulator:"));
         sidebarContent.add(new JLabel(configuration.simulator().toString()));
         sidebarContent.add(new JLabel("Bodies:"));
-        sidebarContent.add(new JLabel("" + configuration.bodies()));
+        sidebarContent.add(new JLabel(String.valueOf(configuration.bodies())));
         sidebarContent.add(new JLabel("Iterations to reach:"));
-        sidebarContent.add(new JLabel("" + configuration.iterations()));
+        sidebarContent.add(new JLabel(String.valueOf(configuration.iterations())));
         sidebarContent.add(Box.createVerticalStrut(BUTTON_GAP * 2));
 
         // STATISTICS
@@ -116,7 +117,8 @@ public final class OptionPanel extends JPanel {
      * @param iteration number of completed steps
      * @param stepsPerSecond simulation steps per second of computation time
      */
-    public void updateStatistics(final long elapsedNanos, final double virtualTime, final long iteration, final int stepsPerSecond) {
+    public void updateStatistics(final long elapsedNanos, final double virtualTime, final long iteration,
+            final int stepsPerSecond) {
         this.virtualTimeLabel.setText(
             "Virtual time: " + String.format(Locale.ROOT, "%.2f", virtualTime)
         );
@@ -146,7 +148,7 @@ public final class OptionPanel extends JPanel {
     }
 
     private static String formatTime(final String label, final long elapsedNanos) {
-        return String.format(Locale.ROOT, "%s: %.1f s", label, elapsedNanos / 1_000_000_000.0);
+        return String.format(Locale.ROOT, "%s: %.1f s", label, elapsedNanos / NANOS_PER_SECOND);
     }
 
     private void updateControls() {

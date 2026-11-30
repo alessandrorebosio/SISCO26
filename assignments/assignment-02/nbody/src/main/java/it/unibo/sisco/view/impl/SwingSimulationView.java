@@ -33,10 +33,13 @@ import javax.swing.SwingUtilities;
 public final class SwingSimulationView implements SimulationView {
 
     private static final double NANOS_PER_SECOND = 1_000_000_000.0;
+    private static final int MIN_WIDTH = 700;
+    private static final int MIN_HEIGHT = 500;
 
     private final Controller controller;
     private final JFrame frame;
     private JPanel currentPanel;
+
     /**
      * Builds and shows the window of the view. It blocks until the window is
      * created.
@@ -49,7 +52,7 @@ public final class SwingSimulationView implements SimulationView {
         this.controller = controller;
         this.frame = new JFrame("Bodies Simulation");
         this.frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        this.frame.setMinimumSize(new Dimension(700, 500));
+        this.frame.setMinimumSize(new Dimension(MIN_WIDTH, MIN_HEIGHT));
         this.frame.setSize(w, h);
         this.frame.setLocationByPlatform(true);
         this.frame.setAlwaysOnTop(true);
@@ -77,9 +80,7 @@ public final class SwingSimulationView implements SimulationView {
             this.frame.setContentPane(this.currentPanel);
             this.frame.revalidate();
             this.frame.repaint();
-            SwingUtilities.invokeLater(
-                () -> ((SimulationPanel) this.currentPanel).getDrawPanel().requestFocusInWindow()
-            );
+            SwingUtilities.invokeLater(((SimulationPanel) this.currentPanel)::focusDrawing);
         });
     }
 
@@ -113,8 +114,9 @@ public final class SwingSimulationView implements SimulationView {
     @Override
     public void simulationOver(final long timeElapsedNanos) {
         runOnEdt(() -> {
-            if (this.currentPanel instanceof SimulationPanel panel)
+            if (this.currentPanel instanceof SimulationPanel panel) {
                 panel.showSimulationOver(timeElapsedNanos);
+            }
         });
     }
 }

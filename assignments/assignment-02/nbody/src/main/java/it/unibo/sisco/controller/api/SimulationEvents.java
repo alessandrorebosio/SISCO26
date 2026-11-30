@@ -34,10 +34,8 @@ public enum SimulationEvents {
      */
     public Set<SimulationEvents> getNextPossibleEvents() {
         return switch (this) {
-            case SET_CONFIGURATION -> Set.of(START, STEP);
             case START -> Set.of(PAUSE);
-            case PAUSE -> Set.of(START, STEP);
-            case STEP -> Set.of(STEP, START);
+            case SET_CONFIGURATION, PAUSE, STEP -> Set.of(START, STEP);
         };
     }
 }

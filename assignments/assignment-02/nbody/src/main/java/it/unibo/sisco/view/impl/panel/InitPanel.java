@@ -1,6 +1,5 @@
 package it.unibo.sisco.view.impl.panel;
 
-import java.awt.Component;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.text.ParseException;
@@ -57,7 +56,7 @@ public final class InitPanel extends JPanel {
 
         final JLabel title = new JLabel("N-Body graphical simulator", SwingConstants.CENTER);
         title.setFont(title.getFont().deriveFont(Font.BOLD, TITLE_FONT_SIZE));
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        title.setAlignmentX(CENTER_ALIGNMENT);
 
         final JPanel form = new JPanel(new GridLayout(0, 2, PADDING, PADDING));
         form.add(new JLabel("Simulator:"));
@@ -68,10 +67,10 @@ public final class InitPanel extends JPanel {
         form.add(this.iterationsNumber);
         // Prevents BoxLayout from stretching the form to the full panel width
         form.setMaximumSize(form.getPreferredSize());
-        form.setAlignmentX(Component.CENTER_ALIGNMENT);
+        form.setAlignmentX(CENTER_ALIGNMENT);
 
         final JButton confirmButton = new JButton("Confirm");
-        confirmButton.setAlignmentX(Component.CENTER_ALIGNMENT);
+        confirmButton.setAlignmentX(CENTER_ALIGNMENT);
         confirmButton.addActionListener(e -> this.confirm());
 
         // Glue at both ends keeps the content vertically centered
@@ -106,13 +105,13 @@ public final class InitPanel extends JPanel {
 
     /*
      * Applies the text currently typed in the spinner. If it is not valid,
-     * the spinner keeps its last valid value.
+     * the spinner keeps its last valid value and shows it again.
      */
     private static void commit(final JSpinner spinner) {
         try {
             spinner.commitEdit();
         } catch (final ParseException e) {
-            // Invalid text: the last valid value is kept
+            ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setValue(spinner.getValue());
         }
     }
 }

@@ -11,7 +11,8 @@ import it.unibo.sisco.view.impl.SwingSimulationView;
  */
 public final class SimulationMainWithGUI {
 
-    private static final int WINDOW_SIZE = 600;
+    private static final int WINDOW_HEIGHT = 600;
+    private static final int WINDOW_WIDTH = WINDOW_HEIGHT + 200;
 
     private SimulationMainWithGUI() { }
 
@@ -22,7 +23,7 @@ public final class SimulationMainWithGUI {
      */
     public static void main(final String[] args) {
         final Controller simulation = new SimulationController();
-        simulation.attachView(new SwingSimulationView(simulation, WINDOW_SIZE + 200, WINDOW_SIZE));
+        simulation.attachView(new SwingSimulationView(simulation, WINDOW_WIDTH, WINDOW_HEIGHT));
         simulation.run();
     }
 }

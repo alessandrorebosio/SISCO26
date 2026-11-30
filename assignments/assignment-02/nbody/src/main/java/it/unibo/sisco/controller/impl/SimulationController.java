@@ -63,8 +63,9 @@ public final class SimulationController implements Controller {
 
     @Override
     public void run() {
-        if (this.view != null)
+        if (this.view != null) {
             this.view.init();
+        }
 
         while (this.state != ControllerState.FINISHED) {
             if (this.state == ControllerState.RUNNING || this.state == ControllerState.STEP) {
@@ -92,8 +93,9 @@ public final class SimulationController implements Controller {
                 this.state = ControllerState.PAUSED;
             }
         }
-        if (this.view != null)
+        if (this.view != null) {
             this.view.simulationOver(this.simulator.getTotalComputeNanos());
+        }
     }
 
     private void processEvent(final SimulationEvents event) {
@@ -143,11 +145,11 @@ public final class SimulationController implements Controller {
     }
 
     @Override
-    public void attachView(final SimulationView view) {
+    public void attachView(final SimulationView newView) {
         if (this.view != null) {
             throw new IllegalStateException("View already attached.");
         }
-        this.view = view;
+        this.view = newView;
     }
 
     @Override
@@ -186,8 +188,9 @@ public final class SimulationController implements Controller {
             case SimulatorTypes.N_SYSTEM_THREAD -> new ThreadNBodySimulation(bodies, threads);
             case SimulatorTypes.EXECUTORS -> new ExecutorsNBodySimulation(bodies, threads);
         };
-        if (this.view != null)
+        if (this.view != null) {
             this.view.selectedConfiguration(this.config);
+        }
         this.simulator = configuredSimulator;
     }
 }

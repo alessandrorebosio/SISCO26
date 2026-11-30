@@ -7,6 +7,7 @@ import java.util.List;
 
 /**
  * A view that displays the stages of an N-body simulation.
+ *
  * <p>
  * Its methods are called by the thread that drives the simulation, between two
  * steps.

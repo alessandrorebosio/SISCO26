@@ -159,8 +159,7 @@ abstract class AbstractNBodySimulationTest {
         final Body b = new PointMassBody(1, new Point2D(0.5, 0), Vector2D.ZERO, 0.1, 1);
         try (NBodySimulation sim = create(List.of(a, b), DT)) {
             sim.step();
-            final double expectedSpeed = 1 * 0.001 / (1.0 * 1.0) * DT;
-            assertEquals(-expectedSpeed, b.getVel().x(), DELTA);
+            assertEquals(-(1 * 0.001 / (1.0 * 1.0) * DT), b.getVel().x(), DELTA);
         }
     }
 

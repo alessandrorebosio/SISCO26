@@ -4,6 +4,7 @@ import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.model.api.simulation.NBodySimulation;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
@@ -28,8 +29,8 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
     private final List<Body> bodies;
     private final double dt;
     private final AtomicReference<Throwable> failure = new AtomicReference<>();
-    private long iteration;
-    private long computeNanos;
+    private final AtomicLong iteration = new AtomicLong();
+    private final AtomicLong computeNanos = new AtomicLong();
 
     /**
      * Builds a simulation over a set of bodies.
@@ -50,11 +51,11 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
     public final void step() {
         final long start = System.nanoTime();
         this.computeStep();
-        this.computeNanos += System.nanoTime() - start;
+        this.computeNanos.addAndGet(System.nanoTime() - start);
         if (this.failure.get() != null) {
             throw new IllegalStateException("The simulation step failed", this.failure.get());
         }
-        this.iteration++;
+        this.iteration.incrementAndGet();
     }
 
     /**
@@ -110,17 +111,17 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
 
     @Override
     public final double getVirtualTime() {
-        return this.iteration * this.dt;
+        return this.iteration.get() * this.dt;
     }
 
     @Override
     public final long getIteration() {
-        return this.iteration;
+        return this.iteration.get();
     }
 
     @Override
     public final long getTotalComputeNanos() {
-        return this.computeNanos;
+        return this.computeNanos.get();
     }
 
     /**

@@ -6,11 +6,12 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.util.List;
 import java.util.Objects;
 
 import javax.swing.AbstractAction;
-import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 
@@ -43,8 +44,8 @@ public final class DrawPanel extends JPanel {
     public DrawPanel() {
         super();
         this.setBackground(Color.WHITE);
-        this.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), "zoomIn");
-        this.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), "zoomOut");
+        this.getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), "zoomIn");
+        this.getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), "zoomOut");
         this.getActionMap().put("zoomIn", new AbstractAction() {
             private static final long serialVersionUID = 1L;
 
@@ -74,6 +75,15 @@ public final class DrawPanel extends JPanel {
      */
     public void display(final List<BodyShape> newShapes) {
         this.shapes = List.copyOf(Objects.requireNonNull(newShapes));
+    }
+
+    /*
+     * The shapes are a snapshot of a single step and are not serialized: a
+     * deserialized panel starts empty, until the next step is displayed.
+     */
+    private void readObject(final ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        this.shapes = List.of();
     }
 
     @Override

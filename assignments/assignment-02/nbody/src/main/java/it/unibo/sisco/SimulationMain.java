@@ -11,6 +11,9 @@ import it.unibo.sisco.view.impl.ConsoleSimulationView;
  */
 public final class SimulationMain {
 
+    private static final int BODIES = 5000;
+    private static final int ITERATIONS = 100;
+
     private SimulationMain() {
     }
 
@@ -21,7 +24,7 @@ public final class SimulationMain {
      */
     public static void main(final String[] args) {
         final Controller simulation = new SimulationController();
-        simulation.attachView(new ConsoleSimulationView(simulation, 5000, 100));
+        simulation.attachView(new ConsoleSimulationView(simulation, BODIES, ITERATIONS));
         simulation.run();
     }
 }

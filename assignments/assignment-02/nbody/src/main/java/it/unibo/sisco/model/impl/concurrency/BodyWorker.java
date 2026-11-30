@@ -45,7 +45,7 @@ public final class BodyWorker implements Worker {
     public BodyWorker(final String name, final List<Body> bodies, final Barrier stepBarrier,
             final Barrier phaseBarrier, final Consumer<Body> updateVelocity,
             final Consumer<Body> updatePosition, final Consumer<Throwable> onFailure) {
-        this.bodies = bodies;
+        this.bodies = List.copyOf(bodies);
         this.stepBarrier = stepBarrier;
         this.phaseBarrier = phaseBarrier;
         this.updateVelocity = updateVelocity;

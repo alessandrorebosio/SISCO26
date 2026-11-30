@@ -35,12 +35,10 @@ public final class SimulationPanel extends JPanel {
     }
 
     /**
-     * Returns the panel that draws the simulation.
-     *
-     * @return the drawing panel
+     * Gives the keyboard focus to the drawing area, so that its zoom keys work.
      */
-    public DrawPanel getDrawPanel() {
-        return this.drawPanel;
+    public void focusDrawing() {
+        this.drawPanel.requestFocusInWindow();
     }
 
     /**
@@ -52,7 +50,8 @@ public final class SimulationPanel extends JPanel {
      * @param iteration the number of completed steps
      * @param stepsPerSecond simulation steps per second of computation time
      */
-    public void display(final List<BodyShape> shapes, final long elapsedNanos, final double virtualTime, final long iteration, final int stepsPerSecond) {
+    public void display(final List<BodyShape> shapes, final long elapsedNanos, final double virtualTime,
+            final long iteration, final int stepsPerSecond) {
         this.drawPanel.display(shapes);
         this.optionPanel.updateStatistics(elapsedNanos, virtualTime, iteration, stepsPerSecond);
         this.drawPanel.repaint();

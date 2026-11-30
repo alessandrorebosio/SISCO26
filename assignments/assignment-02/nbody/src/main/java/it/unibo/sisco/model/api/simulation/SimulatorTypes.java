@@ -19,7 +19,7 @@ public enum SimulatorTypes {
 
     private final String label;
 
-    private SimulatorTypes(final String label) {
+    SimulatorTypes(final String label) {
         this.label = label;
     }
 

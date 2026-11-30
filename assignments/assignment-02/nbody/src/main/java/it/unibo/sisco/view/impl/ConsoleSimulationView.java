@@ -1,5 +1,6 @@
 package it.unibo.sisco.view.impl;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -13,9 +14,14 @@ import it.unibo.sisco.model.api.simulation.SimulatorTypes;
 import it.unibo.sisco.view.api.SimulationView;
 
 /**
- * ConsoleSimulationView
+ * Console implementation of {@link SimulationView}: it asks on standard input
+ * which simulator to use, starts the simulation and prints the configuration
+ * and the elapsed time on standard output.
  */
-public class ConsoleSimulationView implements SimulationView {
+@SuppressWarnings("PMD.SystemPrintln") // a console view writes on standard output by design
+public final class ConsoleSimulationView implements SimulationView {
+
+    private static final double NANOS_PER_SECOND = 1_000_000_000.0;
 
     private final Controller controller;
     private final int nBodies;
@@ -36,34 +42,37 @@ public class ConsoleSimulationView implements SimulationView {
 
     @Override
     public void init() {
-        System.out.println("""
-        SELECT THE SIMULATOR TO USE:
-        1) Sequential
-        2) N System Thread
-        3) Fixed System Thread
-        4) Java Executor Framework
-        """);
-        final Scanner sc = new Scanner(System.in);
-        String line;
-        do {
-            System.out.print("> ");
-            line = sc.nextLine().trim();
-        } while (!line.equals("1") && !line.equals("2") && !line.equals("3") && !line.equals("4"));
-        sc.close();
-        final int choice = Integer.parseInt(line);
-
-        SimulatorTypes sim = switch (choice) {
-            case 1 -> SimulatorTypes.SEQUENTIAL;
-            case 2 -> SimulatorTypes.N_SYSTEM_THREAD;
-            case 4 -> SimulatorTypes.EXECUTORS;
-            default -> SimulatorTypes.SEQUENTIAL;
-        };
-
+        final SimulatorTypes[] simulators = SimulatorTypes.values();
+        System.out.println("SELECT THE SIMULATOR TO USE:");
+        for (int i = 0; i < simulators.length; i++) {
+            System.out.println((i + 1) + ") " + simulators[i]);
+        }
+        final SimulatorTypes sim;
+        try (Scanner sc = new Scanner(System.in, StandardCharsets.UTF_8)) {
+            sim = simulators[readChoice(sc, simulators.length) - 1];
+        }
         this.controller.handleEvent(
             SimulationEvents.SET_CONFIGURATION,
             Optional.of(new Configuration(sim, this.nBodies, this.iterations))
         );
         this.controller.handleEvent(SimulationEvents.START, Optional.empty());
+    }
+
+    /*
+     * Reads lines until one holds a number between 1 and max.
+     */
+    private static int readChoice(final Scanner sc, final int max) {
+        while (true) {
+            System.out.print("> ");
+            try {
+                final int choice = Integer.parseInt(sc.nextLine().trim());
+                if (choice >= 1 && choice <= max) {
+                    return choice;
+                }
+            } catch (final NumberFormatException e) {
+                System.out.println("Not a number: try again.");
+            }
+        }
     }
 
     @Override
@@ -81,6 +90,6 @@ public class ConsoleSimulationView implements SimulationView {
     @Override
     public void simulationOver(final long timeElapsedNanos) {
         System.out.println("Simulation over");
-        System.out.printf(Locale.ROOT, "Time elapsed: %.3f s%n", timeElapsedNanos / 1_000_000_000.0);
+        System.out.printf(Locale.ROOT, "Time elapsed: %.3f s%n", timeElapsedNanos / NANOS_PER_SECOND);
     }
 }

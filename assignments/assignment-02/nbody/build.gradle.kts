@@ -23,22 +23,9 @@ repositories {
     mavenCentral()
 }
 
-// `./gradlew run` starts the simulation without GUI.
+// `./gradlew run` starts the simulation with the Swing GUI.
 application {
-    mainClass = "it.unibo.sisco.SimulationMain"
-}
-
-tasks.named<JavaExec>("run") {
-    standardInput = System.`in`
-}
-
-// `./gradlew runGui` starts the simulation with the Swing GUI.
-tasks.register<JavaExec>("runGui") {
-    group = "application"
-    description = "Runs the simulation with the GUI."
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass = "it.unibo.sisco.SimulationMainWithGUI"
-    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    mainClass = "it.unibo.sisco.Main"
 }
 
 val spotbugsVersion = "4.10.5"
@@ -52,7 +39,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-// `run` / `runGui` only compile and start: warnings are shown but never block the launch.
+// `run` only compiles and starts: warnings are shown but never block the launch.
 tasks.compileJava {
     options.compilerArgs.add("-Xlint:all")
 }

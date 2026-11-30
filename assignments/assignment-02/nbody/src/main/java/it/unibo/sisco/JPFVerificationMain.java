@@ -37,8 +37,7 @@ public final class JPFVerificationMain {
 
         // 3. Verifica FixedThreadNBodySimulation + MonitorBarrier
         final List<Body> fixedThreadBodies = BodySets.threeBodies();
-        // Nota: usa 2 worker per contenere gli interleaving in JPF
-        final NBodySimulation fixedThreadSim = new FixedThreadNBodySimulation(fixedThreadBodies, 2);
+        final NBodySimulation fixedThreadSim = new FixedThreadNBodySimulation(fixedThreadBodies);
         runSteps(fixedThreadSim, N_STEPS);
         assertSameState(seqBodies, fixedThreadBodies);
         */
@@ -50,7 +49,7 @@ public final class JPFVerificationMain {
         }
     }
 
-    private static void assertSameState(final List<Body> expected, final List<Body> actual) {
+    /*private static void assertSameState(final List<Body> expected, final List<Body> actual) {
         assert expected.size() == actual.size() : "Body count mismatch";
         for (int i = 0; i < expected.size(); i++) {
             final Body b1 = expected.get(i);
@@ -60,5 +59,5 @@ public final class JPFVerificationMain {
             assert Math.abs(b1.getVel().x() - b2.getVel().x()) < EPSILON : "X velocity mismatch on body " + i;
             assert Math.abs(b1.getVel().y() - b2.getVel().y()) < EPSILON : "Y velocity mismatch on body " + i;
         }
-    }
+    }*/
 }

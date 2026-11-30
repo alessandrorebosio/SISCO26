@@ -29,18 +29,7 @@ public final class FixedThreadNBodySimulation extends AbstractNBodySimulation {
      * @param bodies the bodies of the simulation
      */
     public FixedThreadNBodySimulation(final List<? extends Body> bodies) {
-        this(bodies, DEFAULT_DT);
-    }
-
-    /**
-     * Builds a simulation over a set of bodies.
-     *
-     * @param bodies the bodies of the simulation
-     * @param dt     the virtual time elapsed at each step
-     * @throws IllegalArgumentException if {@code dt} is not positive
-     */
-    public FixedThreadNBodySimulation(final List<? extends Body> bodies, final double dt) {
-        super(bodies, dt);
+        super(bodies, DEFAULT_DT);
         final List<Body> simulationBodies = getBodies();
         final int nBodies = simulationBodies.size();
         final int numWorkers = Math.min(nBodies, Runtime.getRuntime().availableProcessors() + 1);

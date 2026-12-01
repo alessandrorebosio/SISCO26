@@ -12,7 +12,7 @@ import it.unibo.sisco.view.impl.SwingSimulationView;
 public final class Main {
 
     private static final int WINDOW_HEIGHT = 600;
-    private static final int WINDOW_WIDTH = WINDOW_HEIGHT + 200;
+    private static final int WINDOW_WIDTH = WINDOW_HEIGHT + 220;
 
     private Main() { }
 

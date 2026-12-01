@@ -23,7 +23,7 @@ import it.unibo.sisco.controller.api.SimulationEvents;
 public final class OptionPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int OPTIONS_PANEL_WIDTH = 200;
+    private static final int OPTIONS_PANEL_WIDTH = 220;
     private static final int BUTTON_GAP = 8;
     private static final int OPTIONS_PADDING = 12;
     private static final double NANOS_PER_SECOND = 1_000_000_000.0;
@@ -80,12 +80,12 @@ public final class OptionPanel extends JPanel {
         // CONFIGURATIONS
         sidebarContent.add(new JLabel("CONFIGURATIONS"));
         sidebarContent.add(Box.createVerticalStrut(BUTTON_GAP));
-        sidebarContent.add(new JLabel("Simulator: "));
-        sidebarContent.add(new JLabel(configuration.simulator().toString()));
-        sidebarContent.add(new JLabel("Bodies:"));
-        sidebarContent.add(new JLabel(String.valueOf(configuration.bodies())));
-        sidebarContent.add(new JLabel("Iterations to reach:"));
-        sidebarContent.add(new JLabel(String.valueOf(configuration.iterations())));
+        sidebarContent.add(new JLabel("Simulator: " + configuration.simulator().toString()));
+        sidebarContent.add(new JLabel("Bodies: " + configuration.bodies()));
+        sidebarContent.add(new JLabel("Iterations to reach: " + configuration.iterations()));
+        if (configuration.threadsNumber().isPresent()) {
+            sidebarContent.add(new JLabel("Thread allocated: " + configuration.threadsNumber().get()));
+        }
         sidebarContent.add(Box.createVerticalStrut(BUTTON_GAP * 2));
 
         // STATISTICS

@@ -22,12 +22,12 @@ import java.util.concurrent.LinkedBlockingQueue;
 /**
  * Default implementation of {@link Controller}: executes the steps of the
  * simulation one after the other and, if a view is present, displays the state
- * reached after each step.
+ * reached after each step and reports simulation lifecycle events.
  *
  * <p>
  * The view is initialised once at the beginning of {@link #run()}. Since the
- * view is updated between two steps, it always sees a consistent state of the
- * bodies.
+ * bodies are displayed between two steps, the view always sees a consistent
+ * state of the bodies.
  */
 public final class SimulationController implements Controller {
 
@@ -113,12 +113,15 @@ public final class SimulationController implements Controller {
                 this.state = ControllerState.CONFIGURED;
                 break;
             case START:
+                if (this.view != null) this.view.simulationStarted();
                 this.state = ControllerState.RUNNING;
                 break;
             case PAUSE:
+                if (this.view != null) this.view.simulationPaused();
                 this.state = ControllerState.PAUSED;
                 break;
             case STEP:
+                if (this.view != null) this.view.simulationSingleStep();
                 this.state = ControllerState.STEP;
                 break;
         }

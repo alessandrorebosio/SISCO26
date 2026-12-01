@@ -38,7 +38,6 @@ public final class OptionPanel extends JPanel {
     private final JLabel realTimeLabel;
     private final JLabel statusLabel;
     private final JLabel elapsedTimeLabel;
-    private SimulationEvents lastEvent = SimulationEvents.SET_CONFIGURATION;
 
     /**
      * Creates the simulation options panel.
@@ -62,9 +61,9 @@ public final class OptionPanel extends JPanel {
         this.elapsedTimeLabel = new JLabel();
         this.elapsedTimeLabel.setVisible(false);
 
-        this.startButton.addActionListener(e -> this.dispatch(SimulationEvents.START));
-        this.pauseButton.addActionListener(e -> this.dispatch(SimulationEvents.PAUSE));
-        this.stepButton.addActionListener(e -> this.dispatch(SimulationEvents.STEP));
+        this.startButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.START));
+        this.pauseButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.PAUSE));
+        this.stepButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.STEP));
 
         final JPanel controls = new JPanel(new GridLayout(0, 1, 0, BUTTON_GAP));
         controls.setAlignmentX(LEFT_ALIGNMENT);
@@ -113,7 +112,6 @@ public final class OptionPanel extends JPanel {
 
         this.add(sidebarContent, BorderLayout.NORTH);
         this.add(zoomLabel, BorderLayout.SOUTH);
-        updateControls();
     }
 
     /**
@@ -124,8 +122,7 @@ public final class OptionPanel extends JPanel {
      * @param iteration number of completed steps
      * @param stepsPerSecond simulation steps per second of computation time
      */
-    public void updateStatistics(final long elapsedNanos, final double virtualTime, final long iteration,
-            final int stepsPerSecond) {
+    public void updateStatistics(final long elapsedNanos, final double virtualTime, final long iteration, final int stepsPerSecond) {
         this.virtualTimeLabel.setText(
             "Virtual time: " + String.format(Locale.ROOT, "%.2f", virtualTime)
         );
@@ -148,18 +145,18 @@ public final class OptionPanel extends JPanel {
         this.elapsedTimeLabel.setVisible(true);
     }
 
-    private void dispatch(final SimulationEvents event) {
-        this.eventHandler.accept(event);
-        this.lastEvent = event;
-        updateControls();
-    }
-
     private static String formatTime(final String label, final long elapsedNanos) {
         return String.format(Locale.ROOT, "%s: %.1f s", label, elapsedNanos / NANOS_PER_SECOND);
     }
 
-    private void updateControls() {
-        final Set<SimulationEvents> allowedEvents = this.lastEvent.getNextPossibleEvents();
+    /**
+     * Enables the controls for events that may follow the supplied event.
+     *
+     * @param event the latest simulation event
+     */
+    public void updateControls(final SimulationEvents event) {
+        System.out.println(event);
+        final Set<SimulationEvents> allowedEvents = event.getNextPossibleEvents();
         this.startButton.setEnabled(allowedEvents.contains(SimulationEvents.START));
         this.pauseButton.setEnabled(allowedEvents.contains(SimulationEvents.PAUSE));
         this.stepButton.setEnabled(allowedEvents.contains(SimulationEvents.STEP));

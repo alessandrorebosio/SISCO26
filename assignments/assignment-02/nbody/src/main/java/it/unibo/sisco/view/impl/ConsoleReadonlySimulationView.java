@@ -8,9 +8,9 @@ import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.view.api.SimulationView;
 
 /**
- * Console implementation of {@link SimulationView}: it asks on standard input
- * which simulator to use, starts the simulation with the configured thread count
- * when supported, and prints the configuration and elapsed time on standard output.
+ * Read-only console implementation of {@link SimulationView}: it prints the
+ * selected configuration, progress, lifecycle notifications and elapsed time
+ * to standard output.
  */
 @SuppressWarnings("PMD.SystemPrintln") // a console view writes on standard output by design
 public final class ConsoleReadonlySimulationView implements SimulationView {
@@ -26,10 +26,10 @@ public final class ConsoleReadonlySimulationView implements SimulationView {
 
     @Override
     public void display(final List<Body> bodies, final long nanos, final double vt, final long iteration) {
-        if (this.executed == 0)
-            System.out.print(".");
         this.executed++;
         this.executed %= DISPLAYS_PER_DOT;
+        if (this.executed == 0)
+            System.out.print(".");
     }
 
     @Override
@@ -43,8 +43,24 @@ public final class ConsoleReadonlySimulationView implements SimulationView {
     }
 
     @Override
+    public void simulationStarted() {
+        System.out.println("Simulation started");
+    }
+
+    @Override
+    public void simulationPaused() {
+        System.out.println("Simulation paused");
+    }
+
+    @Override
+    public void simulationSingleStep() {
+        System.out.println("Step executed");
+    }
+
+    @Override
     public void simulationOver(final long timeElapsedNanos) {
         System.out.println("\nSimulation over");
         System.out.printf(Locale.ROOT, "Time elapsed: %.3f s%n", timeElapsedNanos / NANOS_PER_SECOND);
     }
+
 }

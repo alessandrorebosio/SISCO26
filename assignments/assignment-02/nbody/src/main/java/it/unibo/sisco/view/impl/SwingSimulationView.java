@@ -21,7 +21,7 @@ import javax.swing.SwingUtilities;
 /**
  * Swing implementation of {@link SimulationView}: a window that draws the
  * bodies and shows the virtual time, the number of steps and steps per second
- * of computation time.
+ * of computation time, and updates the controls on lifecycle changes.
  *
  * <p>
  * Every Swing component is created and updated on the Event Dispatch Thread.
@@ -80,8 +80,30 @@ public final class SwingSimulationView implements SimulationView {
             this.frame.setContentPane(this.currentPanel);
             this.frame.revalidate();
             this.frame.repaint();
+            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.SET_CONFIGURATION);
             SwingUtilities.invokeLater(((SimulationPanel) this.currentPanel)::focusDrawing);
         });
+    }
+
+    @Override
+    public void simulationStarted() {
+        runOnEdt(() ->
+            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.START)
+        );
+    }
+
+    @Override
+    public void simulationPaused() {
+        runOnEdt(() ->
+            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.PAUSE)
+        );
+    }
+
+    @Override
+    public void simulationSingleStep() {
+        runOnEdt(() ->
+            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.STEP)
+        );
     }
 
     @Override
@@ -94,6 +116,15 @@ public final class SwingSimulationView implements SimulationView {
             .toList();
         runOnEdt(() -> {
             ((SimulationPanel) this.currentPanel).display(shapes, nanos, vt, iteration, stepsPerSecond);
+        });
+    }
+
+    @Override
+    public void simulationOver(final long timeElapsedNanos) {
+        runOnEdt(() -> {
+            if (this.currentPanel instanceof SimulationPanel panel) {
+                panel.showSimulationOver(timeElapsedNanos);
+            }
         });
     }
 
@@ -111,12 +142,4 @@ public final class SwingSimulationView implements SimulationView {
         }
     }
 
-    @Override
-    public void simulationOver(final long timeElapsedNanos) {
-        runOnEdt(() -> {
-            if (this.currentPanel instanceof SimulationPanel panel) {
-                panel.showSimulationOver(timeElapsedNanos);
-            }
-        });
-    }
 }

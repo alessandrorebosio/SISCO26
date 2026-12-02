@@ -113,15 +113,21 @@ public final class SimulationController implements Controller {
                 this.state = ControllerState.CONFIGURED;
                 break;
             case START:
-                if (this.view != null) this.view.simulationStarted();
+                if (this.view != null) {
+                    this.view.simulationStarted();
+                }
                 this.state = ControllerState.RUNNING;
                 break;
             case PAUSE:
-                if (this.view != null) this.view.simulationPaused();
+                if (this.view != null) {
+                    this.view.simulationPaused();
+                }
                 this.state = ControllerState.PAUSED;
                 break;
             case STEP:
-                if (this.view != null) this.view.simulationSingleStep();
+                if (this.view != null) {
+                    this.view.simulationSingleStep();
+                }
                 this.state = ControllerState.STEP;
                 break;
         }

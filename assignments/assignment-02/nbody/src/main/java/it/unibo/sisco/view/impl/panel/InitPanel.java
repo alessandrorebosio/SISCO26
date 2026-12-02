@@ -110,7 +110,7 @@ public final class InitPanel extends JPanel {
         commit(this.iterationsNumber);
         final Optional<Integer> threadsNumber;
         if (((SimulatorTypes) this.simulators.getSelectedItem()).isThreadNumberConfigurable()) {
-            threadsNumber = Optional.of((Integer)this.threadNumber.getValue());
+            threadsNumber = Optional.of((Integer) this.threadNumber.getValue());
         } else {
             threadsNumber = Optional.empty();
         }

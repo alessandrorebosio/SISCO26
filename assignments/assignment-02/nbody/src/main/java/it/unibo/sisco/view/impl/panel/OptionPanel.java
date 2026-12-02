@@ -122,7 +122,9 @@ public final class OptionPanel extends JPanel {
      * @param iteration number of completed steps
      * @param stepsPerSecond simulation steps per second of computation time
      */
-    public void updateStatistics(final long elapsedNanos, final double virtualTime, final long iteration, final int stepsPerSecond) {
+    public void updateStatistics(
+        final long elapsedNanos, final double virtualTime, final long iteration, final int stepsPerSecond
+    ) {
         this.virtualTimeLabel.setText(
             "Virtual time: " + String.format(Locale.ROOT, "%.2f", virtualTime)
         );
@@ -155,7 +157,6 @@ public final class OptionPanel extends JPanel {
      * @param event the latest simulation event
      */
     public void updateControls(final SimulationEvents event) {
-        System.out.println(event);
         final Set<SimulationEvents> allowedEvents = event.getNextPossibleEvents();
         this.startButton.setEnabled(allowedEvents.contains(SimulationEvents.START));
         this.pauseButton.setEnabled(allowedEvents.contains(SimulationEvents.PAUSE));

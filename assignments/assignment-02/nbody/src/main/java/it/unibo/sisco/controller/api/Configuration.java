@@ -65,7 +65,9 @@ public record Configuration(SimulatorTypes simulator, int bodies, int iterations
      * @throws IllegalArgumentException if {@code bodies} or {@code iterations} is not positive, or
      *        if the presence of {@code threadsNumber} does not match the selected simulator
      */
-    public Configuration(final SimulatorTypes simulator, final int bodies, final int iterations, final Optional<Integer> threadsNumber) {
+    public Configuration(
+        final SimulatorTypes simulator, final int bodies, final int iterations, final Optional<Integer> threadsNumber
+    ) {
         Preconditions.checkNotNull(simulator);
         Preconditions.checkNotNull(threadsNumber);
         Preconditions.checkArgument(bodies > 0, "Bodies must be greater than 0");

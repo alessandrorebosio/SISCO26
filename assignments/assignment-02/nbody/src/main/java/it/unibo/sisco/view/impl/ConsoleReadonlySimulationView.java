@@ -50,8 +50,9 @@ public final class ConsoleReadonlySimulationView implements SimulationView {
     public void display(final List<Body> bodies, final long nanos, final double vt, final long iteration) {
         this.executed++;
         this.executed %= DISPLAYS_PER_DOT;
-        if (this.executed == 0)
+        if (this.executed == 0) {
             System.out.print(".");
+        }
     }
 
     @Override

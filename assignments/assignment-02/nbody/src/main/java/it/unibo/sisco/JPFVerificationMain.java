@@ -13,9 +13,7 @@ import it.unibo.sisco.model.impl.simulation.SequentialNBodySimulation;
 public final class JPFVerificationMain {
 
     private static final int N_STEPS = 3;
-    private static final double EPSILON = 1e-9;
 
-    /*jcjj */
     private JPFVerificationMain() {
     }
 
@@ -48,16 +46,4 @@ public final class JPFVerificationMain {
             sim.step();
         }
     }
-
-    /*private static void assertSameState(final List<Body> expected, final List<Body> actual) {
-        assert expected.size() == actual.size() : "Body count mismatch";
-        for (int i = 0; i < expected.size(); i++) {
-            final Body b1 = expected.get(i);
-            final Body b2 = actual.get(i);
-            assert Math.abs(b1.getPos().x() - b2.getPos().x()) < EPSILON : "X position mismatch on body " + i;
-            assert Math.abs(b1.getPos().y() - b2.getPos().y()) < EPSILON : "Y position mismatch on body " + i;
-            assert Math.abs(b1.getVel().x() - b2.getVel().x()) < EPSILON : "X velocity mismatch on body " + i;
-            assert Math.abs(b1.getVel().y() - b2.getVel().y()) < EPSILON : "Y velocity mismatch on body " + i;
-        }
-    }*/
 }

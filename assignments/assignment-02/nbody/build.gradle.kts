@@ -28,6 +28,16 @@ application {
     mainClass = "it.unibo.sisco.Main"
 }
 
+// `./gradlew jar` builds a single runnable jar that also contains the dependencies (Guava):
+// `java -jar build/libs/nbody-1.0.0.jar --body=500 --cli`.
+tasks.jar {
+    manifest {
+        attributes("Main-Class" to application.mainClass.get())
+    }
+    from(configurations.runtimeClasspath.map { classpath -> classpath.map { zipTree(it) } })
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 val spotbugsVersion = "4.10.5"
 
 dependencies {

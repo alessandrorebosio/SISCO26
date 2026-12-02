@@ -60,6 +60,14 @@ as options inside `--args`, skipping the initial form. Every option is optional:
 ./gradlew run --args="--simulator=executors --threads=8 --body=5000 --step=100 --cli"
 ```
 
+The same options can be given to the runnable jar, which also contains the
+dependencies:
+
+```bash
+./gradlew jar
+java -jar build/libs/nbody-1.0.0.jar --simulator=executors --threads=8 --body=5000 --step=100 --cli
+```
+
 ## Build and checks
 
 Build the project, run the tests and all the checks:

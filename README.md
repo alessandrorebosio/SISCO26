@@ -19,10 +19,12 @@ assignments/
 │   ├── lift_system.lts      # FSP model for the lift system
 │   ├── lift_petri_net.xml   # Petri net model for the lift system
 │   └── docs/                # Assignment report sources
-└── assignment-02/
-    ├── README.md            # Assignment description and requirements
-    ├── nbody/               # N-body simulation (Gradle, Java 21, MVC)
-    └── docs/                # Assignment report sources
+├── assignment-02/
+│   ├── README.md            # Assignment description and requirements
+│   ├── nbody/               # N-body simulation (Gradle, Java 21, MVC)
+│   └── docs/                # Assignment report sources
+└── assignment-03/
+    └── README.md            # Assignment description and requirements
 ```
 
 Both tools require Java. On macOS/Linux, run:
@@ -64,3 +66,4 @@ The assignment-specific documentation is available in:
 
 - [`assignments/assignment-01/README.md`](assignments/assignment-01/README.md)
 - [`assignments/assignment-02/README.md`](assignments/assignment-02/README.md)
+- [`assignments/assignment-03/README.md`](assignments/assignment-03/README.md)

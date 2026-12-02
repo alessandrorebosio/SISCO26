@@ -2,8 +2,6 @@ package it.unibo.sisco.model.impl.concurrency;
 
 import java.util.concurrent.BrokenBarrierException;
 
-import com.google.common.base.Preconditions;
-
 import it.unibo.sisco.model.api.concurrency.Barrier;
 
 /**
@@ -27,10 +25,8 @@ public final class MonitorBarrier implements Barrier {
      *
      * @param parties the number of threads that must call {@link #await()}
      *                before all of them are released
-     * @throws IllegalArgumentException if {@code parties} is less than 1
      */
     public MonitorBarrier(final int parties) {
-        Preconditions.checkArgument(parties >= 1, "The barrier needs at least one party");
         this.parties = parties;
     }
 

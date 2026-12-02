@@ -2,6 +2,7 @@ package it.unibo.sisco.model.impl.simulation;
 
 import java.util.List;
 import java.util.concurrent.BrokenBarrierException;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import it.unibo.sisco.model.api.concurrency.Barrier;
@@ -36,8 +37,6 @@ public final class ThreadNBodySimulation extends AbstractNBodySimulation {
      * @param bodies     the bodies of the simulation
      * @param dt         the virtual time elapsed at each step
      * @param numThreads the maximum number of threads
-     * @throws IllegalArgumentException if {@code dt} or {@code numThreads} is not
-     *                                  positive
      */
     public ThreadNBodySimulation(final List<Body> bodies, final double dt, final int numThreads) {
         super(bodies, dt);
@@ -53,7 +52,7 @@ public final class ThreadNBodySimulation extends AbstractNBodySimulation {
                 this::updateVelocity,
                 this::updatePosition,
                 this::recordFailure)
-            ).toList();
+            ).collect(Collectors.toList());
         this.workers.forEach(Worker::start);
     }
 
@@ -62,7 +61,6 @@ public final class ThreadNBodySimulation extends AbstractNBodySimulation {
      *
      * @param bodies     the bodies of the simulation
      * @param numThreads the maximum number of threads
-     * @throws IllegalArgumentException if {@code numThreads} is not positive
      */
     public ThreadNBodySimulation(final List<Body> bodies, final int numThreads) {
         this(bodies, DEFAULT_DT, numThreads);

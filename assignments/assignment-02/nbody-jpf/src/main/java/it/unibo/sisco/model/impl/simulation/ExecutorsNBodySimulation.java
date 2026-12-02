@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-
-import com.google.common.base.Preconditions;
+import java.util.stream.Collectors;
 
 import it.unibo.sisco.model.api.entity.Body;
 
@@ -32,19 +32,19 @@ public final class ExecutorsNBodySimulation extends AbstractNBodySimulation {
      * @param bodies     the bodies of the simulation
      * @param dt         the virtual time elapsed at each step
      * @param numThreads the maximum number of threads of the pool
-     * @throws IllegalArgumentException if {@code dt} or {@code numThreads} is not
-     *                                  positive
+     * @throws IllegalArgumentException if {@code numThreads} is not positive
      */
     public ExecutorsNBodySimulation(final List<Body> bodies, final double dt, final int numThreads) {
         super(bodies, dt);
-        Preconditions.checkArgument(numThreads > 0);
 
+        final AtomicInteger threadCounter = new AtomicInteger();
         this.pool = Executors.newFixedThreadPool(
             numThreads,
-            Thread.ofPlatform()
-                .name("NBodyExecutor-", 0)
-                .daemon()
-                .factory()
+            runnable -> {
+                final Thread t = new Thread(runnable, "NBodyExecutor-" + threadCounter.getAndIncrement());
+                t.setDaemon(true);
+                return t;
+            }
         );
     }
 
@@ -86,7 +86,7 @@ public final class ExecutorsNBodySimulation extends AbstractNBodySimulation {
                 this.getBodies()
                     .stream()
                     .map(b -> Executors.callable(() -> phase.accept(b)))
-                    .toList()
+                    .collect(Collectors.toList())
             );
         } catch (final InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -33,9 +33,15 @@ public enum SimulationEvents {
      * @return the allowed next events
      */
     public Set<SimulationEvents> getNextPossibleEvents() {
-        return switch (this) {
-            case START -> Set.of(PAUSE);
-            case SET_CONFIGURATION, PAUSE, STEP -> Set.of(START, STEP);
-        };
+        switch (this) {
+            case START:
+                return Set.of(PAUSE);
+            case SET_CONFIGURATION:
+            case PAUSE:
+            case STEP:
+                return Set.of(START, STEP);
+            default:
+                throw new IllegalStateException("Unknown event: " + this);
+        }
     }
 }

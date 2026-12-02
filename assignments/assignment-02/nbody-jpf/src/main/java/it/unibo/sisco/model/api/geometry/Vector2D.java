@@ -1,18 +1,43 @@
 package it.unibo.sisco.model.api.geometry;
 
+import java.util.Objects;
+
 /**
  * An immutable vector in a 2D space. Every operation returns a new vector, so
  * instances can be shared among threads without synchronisation.
- *
- * @param x the x component
- * @param y the y component
  */
-public record Vector2D(double x, double y) {
+public final class Vector2D {
 
     /**
      * The null vector.
      */
     public static final Vector2D ZERO = new Vector2D(0, 0);
+
+    private final double x;
+    private final double y;
+
+    /**
+     * @param x the x component
+     * @param y the y component
+     */
+    public Vector2D(final double x, final double y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    /**
+     * @return the x component
+     */
+    public double x() {
+        return this.x;
+    }
+
+    /**
+     * @return the y component
+     */
+    public double y() {
+        return this.y;
+    }
 
     /**
      * Builds the vector that goes from one point to another.
@@ -68,5 +93,27 @@ public record Vector2D(double x, double y) {
             return new Vector2D(this.x / mod, this.y / mod);
         }
         throw new ArithmeticException("The null vector cannot be normalized");
+    }
+
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Vector2D)) {
+            return false;
+        }
+        final Vector2D other = (Vector2D) o;
+        return Double.compare(this.x, other.x) == 0 && Double.compare(this.y, other.y) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.x, this.y);
+    }
+
+    @Override
+    public String toString() {
+        return "Vector2D[x=" + this.x + ", y=" + this.y + "]";
     }
 }

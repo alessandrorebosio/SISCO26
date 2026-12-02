@@ -6,9 +6,8 @@ import it.unibo.sisco.model.api.geometry.Vector2D;
 
 import java.util.List;
 import java.util.Random;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-
-import com.google.common.base.Preconditions;
 
 /**
  * Factory of body sets to initialise a simulation. Every set is an unmodifiable
@@ -30,7 +29,6 @@ public final class BodySets {
      *
      * @param nBodies the number of bodies
      * @return the body set
-     * @throws IllegalArgumentException if {@code nBodies} is negative
      * @see #random(int, long)
      */
     public static List<Body> random(final int nBodies) {
@@ -48,10 +46,8 @@ public final class BodySets {
      * @param nBodies the number of bodies
      * @param seed    the seed of the random generator, to get reproducible sets
      * @return the body set
-     * @throws IllegalArgumentException if {@code nBodies} is negative
      */
     public static List<Body> random(final int nBodies, final long seed) {
-        Preconditions.checkArgument(nBodies >= 0, "The number of bodies cannot be negative: " + nBodies);
         final Random rand = new Random(seed);
         return IntStream.range(0, nBodies).<Body>mapToObj(i -> {
             final double x = -1.0 + 2.0 * rand.nextDouble();
@@ -60,6 +56,6 @@ public final class BodySets {
             final double vy = -MAX_SPEED + 2 * MAX_SPEED * rand.nextDouble();
             final double m = MIN_MASS + rand.nextDouble() * MASS_RANGE;
             return new PointMassBody(i, new Point2D(x, y), new Vector2D(vx, vy), RANDOM_RADIUS, m);
-        }).toList();
+        }).collect(Collectors.toList());
     }
 }

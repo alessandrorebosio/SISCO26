@@ -4,7 +4,6 @@ import it.unibo.sisco.controller.api.Configuration;
 import it.unibo.sisco.controller.api.Controller;
 import it.unibo.sisco.controller.api.SimulationEvents;
 import it.unibo.sisco.model.api.simulation.NBodySimulation;
-import it.unibo.sisco.model.api.simulation.SimulatorTypes;
 import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.model.impl.entity.BodySets;
 import it.unibo.sisco.model.impl.simulation.ExecutorsNBodySimulation;
@@ -13,12 +12,11 @@ import it.unibo.sisco.model.impl.simulation.ThreadNBodySimulation;
 import it.unibo.sisco.view.api.SimulationView;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-
-import com.google.common.base.Preconditions;
 
 /**
  * Default implementation of {@link Controller}: executes the steps of the
@@ -158,38 +156,30 @@ public final class SimulationController implements Controller {
 
     @Override
     public void attachView(final SimulationView newView) {
-        Preconditions.checkState(this.view == null, "View already attached.");
+        if (this.view != null) {
+            throw new IllegalStateException("View already attached.");
+        }
         this.view = newView;
     }
 
     @Override
     public void handleEvent(final SimulationEvents event, final Optional<?> data) {
-        Preconditions.checkNotNull(event);
-        Preconditions.checkNotNull(data);
-
+        Objects.requireNonNull(event);
+        Objects.requireNonNull(data);
         synchronized (this.stateLock) {
-            Preconditions.checkState(
-                this.state != ControllerState.FINISHED,
-                "The configured number of steps has been reached."
-            );
-            // Check if the incoming event is in the allowed ones
-            Preconditions.checkState(
-                this.nextReceivableEvents.contains(event),
-                "Invalid event received: " + event
-            );
-
-            // Handle the payload
+            if (this.state == ControllerState.FINISHED) {
+                throw new IllegalStateException("The configured number of steps has been reached.");
+            }
+            if (!this.nextReceivableEvents.contains(event)) {
+                throw new IllegalStateException("Invalid event received: " + event);
+            }
             if (event == SimulationEvents.SET_CONFIGURATION) {
-                Preconditions.checkArgument(
-                    data.isPresent() && data.get() instanceof Configuration,
-                    "SET_CONFIGURATION requires a Configuration payload."
-                );
+                if (!(data.isPresent() && data.get() instanceof Configuration)) {
+                    throw new IllegalArgumentException("SET_CONFIGURATION requires a Configuration payload.");
+                }
                 this.config = (Configuration) data.get();
-            } else {
-                Preconditions.checkArgument(
-                    data.isEmpty(),
-                    "Event '" + event + "' must have no payload."
-                );
+            } else if (!data.isEmpty()) {
+                throw new IllegalArgumentException("Event '" + event + "' must have no payload.");
             }
             this.eventQueue.add(event);
             this.nextReceivableEvents = event.getNextPossibleEvents();
@@ -198,11 +188,20 @@ public final class SimulationController implements Controller {
 
     private void configure() {
         final List<Body> bodies = BodySets.random(this.config.bodies());
-        final NBodySimulation configuredSimulator = switch (this.config.simulator()) {
-            case SimulatorTypes.SEQUENTIAL -> new SequentialNBodySimulation(bodies);
-            case SimulatorTypes.SYSTEM_THREAD -> new ThreadNBodySimulation(bodies, this.config.threadsNumber().get());
-            case SimulatorTypes.EXECUTORS -> new ExecutorsNBodySimulation(bodies, this.config.threadsNumber().get());
-        };
+        final NBodySimulation configuredSimulator;
+        switch (this.config.simulator()) {
+            case SEQUENTIAL:
+                configuredSimulator = new SequentialNBodySimulation(bodies);
+                break;
+            case SYSTEM_THREAD:
+                configuredSimulator = new ThreadNBodySimulation(bodies, this.config.threadsNumber().get());
+                break;
+            case EXECUTORS:
+                configuredSimulator = new ExecutorsNBodySimulation(bodies, this.config.threadsNumber().get());
+                break;
+            default:
+                throw new IllegalStateException("Unknown simulator: " + this.config.simulator());
+        }
         if (this.view != null) {
             this.view.selectedConfiguration(this.config);
         }

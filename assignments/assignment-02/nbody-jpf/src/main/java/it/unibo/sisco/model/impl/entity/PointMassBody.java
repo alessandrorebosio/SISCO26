@@ -118,7 +118,7 @@ public final class PointMassBody implements Body {
 
     @Override
     public boolean equals(final Object obj) {
-        return obj instanceof PointMassBody other && other.id == this.id;
+        return obj instanceof PointMassBody && ((PointMassBody) obj).id == this.id;
     }
 
     @Override

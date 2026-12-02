@@ -15,7 +15,6 @@ public final class SequentialNBodySimulation extends AbstractNBodySimulation {
      *
      * @param bodies the bodies of the simulation
      * @param dt     the virtual time elapsed at each step
-     * @throws IllegalArgumentException if {@code dt} is not positive
      */
     public SequentialNBodySimulation(final List<Body> bodies, final double dt) {
         super(bodies, dt);

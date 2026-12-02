@@ -4,11 +4,8 @@ import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.model.api.simulation.NBodySimulation;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-
-import com.google.common.base.Preconditions;
 
 /**
  * Skeleton of an {@link NBodySimulation}: subclasses decide how to run the two
@@ -30,33 +27,34 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
 
     private final List<Body> bodies;
     private final double dt;
-    private final AtomicReference<Throwable> failure = new AtomicReference<>();
-    private final AtomicLong iteration = new AtomicLong();
-    private final AtomicLong computeNanos = new AtomicLong();
+    private final Object lock = new Object();
+    private Throwable failure;
+    private long iteration;
 
     /**
      * Builds a simulation over a set of bodies.
      *
      * @param bodies the bodies of the simulation
      * @param dt     the virtual time elapsed at each step
-     * @throws IllegalArgumentException if {@code dt} is not positive
      */
     protected AbstractNBodySimulation(final List<Body> bodies, final double dt) {
-        Preconditions.checkArgument(dt > 0, "The time step must be positive: " + dt);
         this.bodies = List.copyOf(bodies);
         this.dt = dt;
     }
 
     @Override
     public final void step() {
-        final long start = System.nanoTime();
         this.computeStep();
-        this.computeNanos.addAndGet(System.nanoTime() - start);
-        final Throwable failureCause = this.failure.get();
+        final Throwable failureCause;
+        synchronized (this.lock) {
+            failureCause = this.failure;
+            if (failureCause == null) {
+                this.iteration++;
+            }
+        }
         if (failureCause != null) {
             throw new IllegalStateException("The simulation step failed", failureCause);
         }
-        this.iteration.incrementAndGet();
     }
 
     /**
@@ -89,19 +87,14 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
      *
      * @param numThreads the maximum number of blocks
      * @return at least one block; together, the blocks contain every body in order
-     * @throws IllegalArgumentException if {@code numThreads} is not positive
      */
     protected final List<List<Body>> splitIntoBlocks(final int numThreads) {
-        Preconditions.checkArgument(
-            numThreads >= 1,
-            "The number of threads must be positive: " + numThreads
-        );
         final int n = this.bodies.size();
         final int k = Math.max(1, Math.min(n, numThreads));
 
         return IntStream.range(0, k)
             .mapToObj(i -> this.bodies.subList(i * n / k, (i + 1) * n / k))
-            .toList();
+            .collect(Collectors.toList());
     }
 
     @Override
@@ -116,17 +109,21 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
 
     @Override
     public final double getVirtualTime() {
-        return this.iteration.get() * this.dt;
+        return this.getIteration() * this.dt;
     }
 
     @Override
     public final long getIteration() {
-        return this.iteration.get();
+        synchronized (this.lock) {
+            return this.iteration;
+        }
     }
 
     @Override
     public final long getTotalComputeNanos() {
-        return this.computeNanos.get();
+        synchronized (this.lock) {
+            return 0;
+        }
     }
 
     /**
@@ -144,7 +141,11 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
      *
      * @param cause what made the step fail
      */
-    protected final void recordFailure(final Throwable cause) {
-        this.failure.compareAndSet(null, cause);
+        protected final void recordFailure(final Throwable cause) {
+        synchronized (this.lock) {
+            if (this.failure == null) {
+                this.failure = cause;
+            }
+        }
     }
 }

@@ -1,61 +1,94 @@
 package it.unibo.sisco.model.impl.simulation;
 
-import it.unibo.sisco.model.api.Body;
 import java.util.List;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.stream.IntStream;
+
+import it.unibo.sisco.model.api.concurrency.Barrier;
+import it.unibo.sisco.model.api.concurrency.Worker;
+import it.unibo.sisco.model.api.entity.Body;
+import it.unibo.sisco.model.impl.concurrency.BodyWorker;
+import it.unibo.sisco.model.impl.concurrency.MonitorBarrier;
 
 /**
- * Thread-based implementation of the N-body simulation using Java threads directly.
- * Each worker thread is responsible for one body and synchronizes with the other workers
- * between the two phases of each step.
+ * Thread-based implementation of the N-body simulation using Java platform
+ * threads and a custom monitor barrier: one {@link BodyWorker} for each block
+ * of bodies.
+ *
+ * <p>
+ * The workers are started when the simulation is built and live until it is
+ * closed. At every step the thread that calls {@link #step()} only waits on the
+ * step barrier with them: it starts the step and waits for its end, without
+ * updating any body. The two phases are separated by a second barrier shared
+ * only by the workers, so the driving thread is not woken up between them.
  */
 public final class ThreadNBodySimulation extends AbstractNBodySimulation {
 
+    private final Barrier stepBarrier;
+    private final List<Worker> workers;
+
     /**
-     * Default virtual time elapsed at each step.
+     * Builds a simulation over a set of bodies, with the given time step, and
+     * starts its workers, each on its own thread. At most {@code numThreads}
+     * threads are created: if there are fewer bodies than threads, one thread is
+     * created for each body, or one thread if the body list is empty.
+     *
+     * @param bodies     the bodies of the simulation
+     * @param dt         the virtual time elapsed at each step
+     * @param numThreads the maximum number of threads
+     * @throws IllegalArgumentException if {@code dt} or {@code numThreads} is not
+     *                                  positive
      */
-    public static final double DEFAULT_DT = 0.001;
-    // TODO: Multiple worker threads, initially one per body, and a shared barrier for synchronization.
+    public ThreadNBodySimulation(final List<Body> bodies, final double dt, final int numThreads) {
+        super(bodies, dt);
+        final List<List<Body>> blocks = this.splitIntoBlocks(numThreads);
+        this.stepBarrier = new MonitorBarrier(blocks.size() + 1);
+        final Barrier phaseBarrier = new MonitorBarrier(blocks.size());
+        this.workers = IntStream.range(0, blocks.size())
+            .<Worker>mapToObj(i -> new BodyWorker(
+                "BodyWorker-" + i,
+                blocks.get(i),
+                this.stepBarrier,
+                phaseBarrier,
+                this::updateVelocity,
+                this::updatePosition,
+                this::recordFailure)
+            ).toList();
+        this.workers.forEach(Worker::start);
+    }
 
     /**
      * Builds a simulation over a set of bodies, with the default time step.
      *
-     * @param bodies the bodies of the simulation
+     * @param bodies     the bodies of the simulation
+     * @param numThreads the maximum number of threads
+     * @throws IllegalArgumentException if {@code numThreads} is not positive
      */
-    public ThreadNBodySimulation(final List<? extends Body> bodies) {
-        this(bodies, DEFAULT_DT);
+    public ThreadNBodySimulation(final List<Body> bodies, final int numThreads) {
+        this(bodies, DEFAULT_DT, numThreads);
     }
 
     /**
-     * Builds a simulation over a set of bodies.
-     *
-     * @param bodies the bodies of the simulation
-     * @param dt the virtual time elapsed at each step
-     * @throws IllegalArgumentException if {@code dt} is not positive
+     * Stops every worker: a step started after this call fails with an
+     * {@link IllegalStateException}.
      */
-    public ThreadNBodySimulation(final List<? extends Body> bodies, final double dt) {
-        super(bodies, dt);
+    @Override
+    public void close() {
+        this.workers.forEach(Worker::stop);
     }
 
     @Override
     protected void computeStep() {
-        /*
-         * TODO:
-         * One step advances every worker by one step:
-         * forEachWorker.step()
-         */
-
-        /*
-         * TODO:
-         * Each worker step must compute the body's velocity, wait at the shared barrier
-         * for all other workers, update the body's position, and wait until all bodies
-         * have completed the phase.
-         *
-         * Worker step {
-         *      body.computeVelocity()
-         *      barrier.await()
-         *      body.computePosition()
-         *      barrier.await()
-         * }
-         */
+        try {
+            // start the step, then wait for its end
+            this.stepBarrier.await();
+            this.stepBarrier.await();
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Simulation step interrupted", e);
+        } catch (final BrokenBarrierException e) {
+            // a worker failed, and has already recorded why, or the simulation is closed
+            this.recordFailure(e);
+        }
     }
 }

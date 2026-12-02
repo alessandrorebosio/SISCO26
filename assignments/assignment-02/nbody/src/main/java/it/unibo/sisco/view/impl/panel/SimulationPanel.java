@@ -35,12 +35,10 @@ public final class SimulationPanel extends JPanel {
     }
 
     /**
-     * Returns the panel that draws the simulation.
-     *
-     * @return the drawing panel
+     * Gives the keyboard focus to the drawing area, so that its zoom keys work.
      */
-    public DrawPanel getDrawPanel() {
-        return this.drawPanel;
+    public void focusDrawing() {
+        this.drawPanel.requestFocusInWindow();
     }
 
     /**
@@ -65,5 +63,14 @@ public final class SimulationPanel extends JPanel {
      */
     public void showSimulationOver(final long elapsedNanos) {
         this.optionPanel.showSimulationOver(elapsedNanos);
+    }
+
+    /**
+     * Updates the enabled state of the simulation controls for the given event.
+     *
+     * @param event the latest simulation event
+     */
+    public void updateControls(final SimulationEvents event) {
+        this.optionPanel.updateControls(event);
     }
 }

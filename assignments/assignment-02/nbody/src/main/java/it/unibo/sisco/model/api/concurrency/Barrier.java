@@ -1,4 +1,4 @@
-package it.unibo.sisco.model.api;
+package it.unibo.sisco.model.api.concurrency;
 
 import java.util.concurrent.BrokenBarrierException;
 
@@ -17,4 +17,11 @@ public interface Barrier {
      * @throws BrokenBarrierException if the barrier is broken while waiting
      */
     void await() throws InterruptedException, BrokenBarrierException;
+
+    /**
+     * Breaks the barrier: the threads waiting on it, and every later call to
+     * {@link #await()}, throw {@link BrokenBarrierException}. Breaking a broken
+     * barrier has no effect.
+     */
+    void breakBarrier();
 }

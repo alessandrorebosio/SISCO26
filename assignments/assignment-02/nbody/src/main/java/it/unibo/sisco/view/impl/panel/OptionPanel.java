@@ -1,7 +1,6 @@
 package it.unibo.sisco.view.impl.panel;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.Locale;
@@ -24,9 +23,10 @@ import it.unibo.sisco.controller.api.SimulationEvents;
 public final class OptionPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int OPTIONS_PANEL_WIDTH = 200;
+    private static final int OPTIONS_PANEL_WIDTH = 220;
     private static final int BUTTON_GAP = 8;
     private static final int OPTIONS_PADDING = 12;
+    private static final double NANOS_PER_SECOND = 1_000_000_000.0;
 
     private final transient Consumer<SimulationEvents> eventHandler;
     private final JButton startButton;
@@ -38,7 +38,6 @@ public final class OptionPanel extends JPanel {
     private final JLabel realTimeLabel;
     private final JLabel statusLabel;
     private final JLabel elapsedTimeLabel;
-    private SimulationEvents lastEvent = SimulationEvents.SET_CONFIGURATION;
 
     /**
      * Creates the simulation options panel.
@@ -62,29 +61,30 @@ public final class OptionPanel extends JPanel {
         this.elapsedTimeLabel = new JLabel();
         this.elapsedTimeLabel.setVisible(false);
 
-        this.startButton.addActionListener(e -> dispatch(SimulationEvents.START));
-        this.pauseButton.addActionListener(e -> dispatch(SimulationEvents.PAUSE));
-        this.stepButton.addActionListener(e -> dispatch(SimulationEvents.STEP));
+        this.startButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.START));
+        this.pauseButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.PAUSE));
+        this.stepButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.STEP));
 
         final JPanel controls = new JPanel(new GridLayout(0, 1, 0, BUTTON_GAP));
-        controls.setAlignmentX(Component.LEFT_ALIGNMENT);
+        controls.setAlignmentX(LEFT_ALIGNMENT);
         controls.add(this.startButton);
         controls.add(this.pauseButton);
         controls.add(this.stepButton);
 
         final JPanel sidebarContent = new JPanel();
         sidebarContent.setLayout(new BoxLayout(sidebarContent, BoxLayout.Y_AXIS));
-        sidebarContent.setBorder(BorderFactory.createEmptyBorder(OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING));
+        sidebarContent.setBorder(
+            BorderFactory.createEmptyBorder(OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING));
 
         // CONFIGURATIONS
         sidebarContent.add(new JLabel("CONFIGURATIONS"));
         sidebarContent.add(Box.createVerticalStrut(BUTTON_GAP));
-        sidebarContent.add(new JLabel("Simulator:"));
-        sidebarContent.add(new JLabel(configuration.simulator().toString()));
-        sidebarContent.add(new JLabel("Bodies:"));
-        sidebarContent.add(new JLabel("" + configuration.bodies()));
-        sidebarContent.add(new JLabel("Iterations to reach:"));
-        sidebarContent.add(new JLabel("" + configuration.iterations()));
+        sidebarContent.add(new JLabel("Simulator: " + configuration.simulator().toString()));
+        sidebarContent.add(new JLabel("Bodies: " + configuration.bodies()));
+        sidebarContent.add(new JLabel("Iterations to reach: " + configuration.iterations()));
+        if (configuration.threadsNumber().isPresent()) {
+            sidebarContent.add(new JLabel("Thread allocated: " + configuration.threadsNumber().get()));
+        }
         sidebarContent.add(Box.createVerticalStrut(BUTTON_GAP * 2));
 
         // STATISTICS
@@ -104,8 +104,14 @@ public final class OptionPanel extends JPanel {
         sidebarContent.add(this.statusLabel);
         sidebarContent.add(this.elapsedTimeLabel);
 
+        // ZOOM LABEL
+        final JLabel zoomLabel = new JLabel("Zoom: UP / DOWN arrows");
+        zoomLabel.setBorder(
+            BorderFactory.createEmptyBorder(OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING, OPTIONS_PADDING)
+        );
+
         this.add(sidebarContent, BorderLayout.NORTH);
-        updateControls();
+        this.add(zoomLabel, BorderLayout.SOUTH);
     }
 
     /**
@@ -139,18 +145,18 @@ public final class OptionPanel extends JPanel {
         this.elapsedTimeLabel.setVisible(true);
     }
 
-    private void dispatch(final SimulationEvents event) {
-        this.eventHandler.accept(event);
-        this.lastEvent = event;
-        updateControls();
-    }
-
     private static String formatTime(final String label, final long elapsedNanos) {
-        return String.format(Locale.ROOT, "%s: %.1f s", label, elapsedNanos / 1_000_000_000.0);
+        return String.format(Locale.ROOT, "%s: %.1f s", label, elapsedNanos / NANOS_PER_SECOND);
     }
 
-    private void updateControls() {
-        final Set<SimulationEvents> allowedEvents = this.lastEvent.getNextPossibleEvents();
+    /**
+     * Enables the controls for events that may follow the supplied event.
+     *
+     * @param event the latest simulation event
+     */
+    public void updateControls(final SimulationEvents event) {
+        System.out.println(event);
+        final Set<SimulationEvents> allowedEvents = event.getNextPossibleEvents();
         this.startButton.setEnabled(allowedEvents.contains(SimulationEvents.START));
         this.pauseButton.setEnabled(allowedEvents.contains(SimulationEvents.PAUSE));
         this.stepButton.setEnabled(allowedEvents.contains(SimulationEvents.STEP));

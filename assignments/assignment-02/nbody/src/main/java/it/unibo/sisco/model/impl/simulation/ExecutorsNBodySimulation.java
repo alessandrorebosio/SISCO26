@@ -3,67 +3,95 @@ package it.unibo.sisco.model.impl.simulation;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
 
-import it.unibo.sisco.model.api.Body;
+import com.google.common.base.Preconditions;
+
+import it.unibo.sisco.model.api.entity.Body;
 
 /**
- * N-body simulation that computes each phase with a pool of executor threads.
+ * N-body simulation that runs each phase of a step as a set of tasks, one for
+ * each body, on a fixed pool of executor threads.
  *
- * <p>Velocity and position updates are performed in separate phases so that no position
- * is modified before every velocity has been updated.
+ * <p>
+ * The pool is created with the simulation and shut down when it is closed. The
+ * thread that calls {@link #step()} submits all tasks of a phase and waits for
+ * them to complete before starting the next phase, so no position is modified
+ * before every velocity has been updated.
  */
-public class ExecutorsNBodySimulation extends AbstractNBodySimulation {
+public final class ExecutorsNBodySimulation extends AbstractNBodySimulation {
+
+    private final ExecutorService pool;
 
     /**
-     * Default virtual time elapsed at each step.
-     */
-    public static final double DEFAULT_DT = 0.001;
-    private final int threadNumber;
-
-    /**
-     * Builds an executor-based simulation over a set of bodies.
+     * Builds an executor-based simulation over a set of bodies. At most
+     * {@code numThreads} threads are created: if there are fewer bodies than
+     * threads, one thread is created for each body.
      *
-     * @param bodies the bodies of the simulation
-     * @param dt the virtual time elapsed at each step
-     * @throws IllegalArgumentException if {@code dt} is not positive
+     * @param bodies     the bodies of the simulation
+     * @param dt         the virtual time elapsed at each step
+     * @param numThreads the maximum number of threads of the pool
+     * @throws IllegalArgumentException if {@code dt} or {@code numThreads} is not
+     *                                  positive
      */
-    public ExecutorsNBodySimulation(final List<? extends Body> bodies, final double dt) {
+    public ExecutorsNBodySimulation(final List<Body> bodies, final double dt, final int numThreads) {
         super(bodies, dt);
-        this.threadNumber = Runtime.getRuntime().availableProcessors() + 1;
+        Preconditions.checkArgument(numThreads > 0);
+        this.pool = Executors.newFixedThreadPool(
+            numThreads,
+            Thread.ofPlatform()
+                .name("NBodyExecutor-", 0)
+                .daemon()
+                .factory()
+        );
     }
 
     /**
      * Builds an executor-based simulation using the default time step.
      *
-     * @param bodies the bodies of the simulation
+     * @param bodies     the bodies of the simulation
+     * @param numThreads the maximum number of threads of the pool
+     * @throws IllegalArgumentException if {@code numThreads} is not positive
      */
-    public ExecutorsNBodySimulation(List<? extends Body> bodies) {
-        this(bodies, ExecutorsNBodySimulation.DEFAULT_DT);
+    public ExecutorsNBodySimulation(final List<Body> bodies, final int numThreads) {
+        this(bodies, DEFAULT_DT, numThreads);
+    }
+
+    /**
+     * Shuts the pool down: a step started after this call fails with an
+     * {@link IllegalStateException}.
+     */
+    @Override
+    public void close() {
+        this.pool.shutdownNow();
     }
 
     @Override
     protected void computeStep() {
-        try (
-            final ExecutorService execVel = Executors.newFixedThreadPool(this.threadNumber);
-            final ExecutorService execPos = Executors.newFixedThreadPool(this.threadNumber);
-        ) {
-            this.bodies.forEach(b ->
-                execVel.submit(() -> updateVelocity(b))
-            );
-            execVel.shutdown();
-            execVel.awaitTermination(Long.MAX_VALUE, TimeUnit.SECONDS);
+        this.runPhase(this::updateVelocity);
+        this.runPhase(this::updatePosition);
+    }
 
-            this.bodies.forEach(b ->
-                execPos.submit(() -> updatePosition(b))
+    /**
+     * Runs a phase on every body, one task for each body, and waits until all
+     * the tasks are complete.
+     *
+     * @param phase the phase to run on every body
+     */
+    private void runPhase(final Consumer<Body> phase) {
+        try {
+            this.pool.invokeAll(
+                this.getBodies()
+                    .stream()
+                    .map(b -> Executors.callable(() -> phase.accept(b)))
+                    .toList()
             );
-            execPos.shutdown();
-            execPos.awaitTermination(Long.MAX_VALUE, TimeUnit.SECONDS);
         } catch (final InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Simulation interrupted", e);
-        } catch (final Exception e) {
-            throw new IllegalStateException("Error during simulation", e);
+            throw new IllegalStateException("Simulation step interrupted", e);
+        } catch (final RejectedExecutionException e) {
+            throw new IllegalStateException("The simulation is closed", e);
         }
     }
 }

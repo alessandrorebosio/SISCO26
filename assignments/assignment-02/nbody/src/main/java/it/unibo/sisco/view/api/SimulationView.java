@@ -1,15 +1,18 @@
 package it.unibo.sisco.view.api;
 
 import it.unibo.sisco.controller.api.Configuration;
-import it.unibo.sisco.model.api.Body;
+import it.unibo.sisco.model.api.entity.Body;
 
 import java.util.List;
 
 /**
- * A view that displays the stages of an N-body simulation.
+ * A view that displays the state of an N-body simulation and receives its
+ * lifecycle notifications.
+ *
  * <p>
- * Its methods are called by the thread that drives the simulation, between two
- * steps.
+ * Its methods are called by the thread that drives the simulation. State
+ * updates are sent between steps, and lifecycle notifications are sent when
+ * the corresponding event is processed.
  */
 public interface SimulationView {
 
@@ -47,4 +50,19 @@ public interface SimulationView {
      * @param timeElapsedNanos the accumulated computation time in nanoseconds
      */
     void simulationOver(long timeElapsedNanos);
+
+    /**
+     * Notifies the view that continuous simulation execution has started or resumed.
+     */
+    void simulationStarted();
+
+    /**
+     * Notifies the view that continuous simulation execution has paused.
+     */
+    void simulationPaused();
+
+    /**
+     * Notifies the view that a single simulation step has been requested.
+     */
+    void simulationSingleStep();
 }

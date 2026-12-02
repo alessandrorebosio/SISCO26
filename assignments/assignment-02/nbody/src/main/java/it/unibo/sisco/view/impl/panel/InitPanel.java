@@ -1,10 +1,10 @@
 package it.unibo.sisco.view.impl.panel;
 
-import java.awt.Component;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.text.ParseException;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import javax.swing.Box;
@@ -18,10 +18,12 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 
 import it.unibo.sisco.controller.api.Configuration;
-import it.unibo.sisco.model.api.SimulatorTypes;
+import it.unibo.sisco.model.api.simulation.SimulatorTypes;
 
 /**
- * Panel displayed while the simulation is being initialized.
+ * Panel displayed while the simulation is being initialized, allowing the user
+ * to select its simulator, body and iteration counts, and thread count when
+ * supported.
  */
 public final class InitPanel extends JPanel {
 
@@ -34,10 +36,13 @@ public final class InitPanel extends JPanel {
     private static final int MIN_VALUE = 1;
     private static final int STEP = 1;
     private static final float TITLE_FONT_SIZE = 24f;
+    private static final int DEFAULT_THREAD_NUMBER = Runtime.getRuntime().availableProcessors() + 1;
 
     private final JComboBox<SimulatorTypes> simulators;
     private final JSpinner bodiesNumber;
     private final JSpinner iterationsNumber;
+    private final JLabel threadNumberLabel;
+    private final JSpinner threadNumber;
     private final transient Consumer<Configuration> onConfirm;
 
     /**
@@ -54,10 +59,15 @@ public final class InitPanel extends JPanel {
         this.bodiesNumber.setValue(DEFAULT_BODIES);
         this.iterationsNumber = createNumberSpinner();
         this.iterationsNumber.setValue(DEFAULT_ITERATIONS);
+        this.threadNumberLabel = new JLabel("Threads number");
+        this.threadNumber = createNumberSpinner();
+        this.threadNumber.setValue(DEFAULT_THREAD_NUMBER);
+        this.updateThreadVisibility();
+        this.simulators.addItemListener(e -> this.updateThreadVisibility());
 
         final JLabel title = new JLabel("N-Body graphical simulator", SwingConstants.CENTER);
         title.setFont(title.getFont().deriveFont(Font.BOLD, TITLE_FONT_SIZE));
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        title.setAlignmentX(CENTER_ALIGNMENT);
 
         final JPanel form = new JPanel(new GridLayout(0, 2, PADDING, PADDING));
         form.add(new JLabel("Simulator:"));
@@ -66,13 +76,15 @@ public final class InitPanel extends JPanel {
         form.add(this.bodiesNumber);
         form.add(new JLabel("Iterations number:"));
         form.add(this.iterationsNumber);
+        form.add(this.threadNumberLabel);
+        form.add(this.threadNumber);
         // Prevents BoxLayout from stretching the form to the full panel width
         form.setMaximumSize(form.getPreferredSize());
-        form.setAlignmentX(Component.CENTER_ALIGNMENT);
+        form.setAlignmentX(CENTER_ALIGNMENT);
 
         final JButton confirmButton = new JButton("Confirm");
-        confirmButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-        confirmButton.addActionListener(e -> confirm());
+        confirmButton.setAlignmentX(CENTER_ALIGNMENT);
+        confirmButton.addActionListener(e -> this.confirm());
 
         // Glue at both ends keeps the content vertically centered
         this.add(Box.createVerticalGlue());
@@ -97,22 +109,38 @@ public final class InitPanel extends JPanel {
     private void confirm() {
         commit(this.bodiesNumber);
         commit(this.iterationsNumber);
+        final Optional<Integer> threadsNumber;
+        if (((SimulatorTypes) this.simulators.getSelectedItem()).isThreadNumberConfigurable()) {
+            threadsNumber = Optional.of((Integer)this.threadNumber.getValue());
+        } else {
+            threadsNumber = Optional.empty();
+        }
+        commit(this.threadNumber);
         this.onConfirm.accept(new Configuration(
             (SimulatorTypes) this.simulators.getSelectedItem(),
             ((Number) this.bodiesNumber.getValue()).intValue(),
-            ((Number) this.iterationsNumber.getValue()).intValue())
-        );
+            ((Number) this.iterationsNumber.getValue()).intValue(),
+            threadsNumber
+        ));
     }
 
     /*
      * Applies the text currently typed in the spinner. If it is not valid,
-     * the spinner keeps its last valid value.
+     * the spinner keeps its last valid value and shows it again.
      */
     private static void commit(final JSpinner spinner) {
         try {
             spinner.commitEdit();
         } catch (final ParseException e) {
-            // Invalid text: the last valid value is kept
+            ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setValue(spinner.getValue());
         }
+    }
+
+    private void updateThreadVisibility() {
+        final boolean visible = this.simulators
+            .getItemAt(this.simulators.getSelectedIndex())
+            .isThreadNumberConfigurable();
+        this.threadNumberLabel.setVisible(visible);
+        this.threadNumber.setVisible(visible);
     }
 }

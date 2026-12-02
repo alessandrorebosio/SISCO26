@@ -1,8 +1,9 @@
-package it.unibo.sisco.model.api;
+package it.unibo.sisco.model.api.entity;
 
-import it.unibo.sisco.model.exceptions.InfiniteForceException;
-import it.unibo.sisco.model.impl.geometry.Point2D;
-import it.unibo.sisco.model.impl.geometry.Vector2D;
+import java.util.List;
+
+import it.unibo.sisco.model.api.geometry.Point2D;
+import it.unibo.sisco.model.api.geometry.Vector2D;
 
 /**
  * A body of the simulation: a point mass that moves in a 2D space.
@@ -69,9 +70,21 @@ public interface Body {
      *
      * @param b the body exerting the force
      * @return the force exerted by {@code b}
-     * @throws InfiniteForceException if the two bodies are in the same position
+     * @throws ArithmeticException if the two bodies are in the same position, where
+     *                             the force is infinite
      */
-    Vector2D computeGForceBy(Body b) throws InfiniteForceException;
+    Vector2D computeGForceBy(Body b);
+
+    /**
+     * Computes the total gravitational force exerted on this body by the given
+     * bodies, that is the sum of {@link #computeGForceBy(Body)} over them. The
+     * bodies in the same position as this one, this body included, exert no
+     * force. Only the positions are read, nothing is written.
+     *
+     * @param bodies the bodies that exert the force
+     * @return the total force on this body
+     */
+    Vector2D computeTotalGForceBy(List<? extends Body> bodies);
 
     /**
      * Updates the velocity, given the instant acceleration:

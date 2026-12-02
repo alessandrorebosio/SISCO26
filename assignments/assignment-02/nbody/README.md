@@ -37,16 +37,10 @@ nbody/
 
 ## Run
 
-Run the simulation without GUI (prints the elapsed time):
-
-```bash
-./gradlew run
-```
-
 Run the simulation with the GUI (UP/DOWN arrows to zoom):
 
 ```bash
-./gradlew runGui
+./gradlew run
 ```
 
 ## Build and checks

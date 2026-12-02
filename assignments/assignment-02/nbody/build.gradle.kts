@@ -23,22 +23,9 @@ repositories {
     mavenCentral()
 }
 
-// `./gradlew run` starts the simulation without GUI.
+// `./gradlew run` starts the simulation with the Swing GUI.
 application {
-    mainClass = "it.unibo.sisco.SimulationMain"
-}
-
-tasks.named<JavaExec>("run") {
-    standardInput = System.`in`
-}
-
-// `./gradlew runGui` starts the simulation with the Swing GUI.
-tasks.register<JavaExec>("runGui") {
-    group = "application"
-    description = "Runs the simulation with the GUI."
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass = "it.unibo.sisco.SimulationMainWithGUI"
-    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    mainClass = "it.unibo.sisco.Main"
 }
 
 val spotbugsVersion = "4.10.5"
@@ -47,23 +34,48 @@ dependencies {
     // Annotations to suppress SpotBugs warnings (e.g. @SuppressFBWarnings)
     compileOnly("com.github.spotbugs:spotbugs-annotations:$spotbugsVersion")
 
+    implementation("com.google.guava:guava:33.8.0-jre")
+
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-// Compiler: every warning (raw types, unchecked casts, ...) is an error.
-tasks.withType<JavaCompile>().configureEach {
+// `run` only compiles and starts: warnings are shown but never block the launch.
+tasks.compileJava {
+    options.compilerArgs.add("-Xlint:all")
+}
+
+// Tests are compiled only by `build` / `check`: every warning is an error.
+tasks.compileTestJava {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
 }
 
-// Javadoc of public/protected production code is checked at compile time as well.
-tasks.compileJava {
-    options.compilerArgs.add("-Xdoclint:all/protected")
+// Strict compilation of production code, run by `check`: every warning (raw types,
+// unchecked casts, ...) and every missing or broken Javadoc on public/protected code is an error.
+val compileJavaStrict = tasks.register<JavaCompile>("compileJavaStrict") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Compiles main sources treating warnings and Javadoc problems as errors."
+    source = sourceSets.main.get().java
+    classpath = sourceSets.main.get().compileClasspath
+    destinationDirectory = layout.buildDirectory.dir("classes/java/strict")
+    javaCompiler = javaToolchains.compilerFor(java.toolchain)
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror", "-Xdoclint:all/protected"))
 }
 
+// Javadoc generation must be clean. Missing comments are already enforced by `compileJavaStrict`
+// on public/protected code; here they are skipped so the private fields of Serializable Swing
+// components (serialized form) are not reported.
 tasks.javadoc {
-    (options as CoreJavadocOptions).addStringOption("Xwerror", "-quiet")
+    (options as CoreJavadocOptions).apply {
+        addBooleanOption("Xdoclint:all,-missing", true)
+        addStringOption("Xwerror", "-quiet")
+    }
+}
+
+// `build` runs `check`: tests, Checkstyle, PMD, SpotBugs, strict compilation and Javadoc.
+tasks.check {
+    dependsOn(compileJavaStrict, tasks.javadoc)
 }
 
 tasks.test {
@@ -93,6 +105,12 @@ spotbugs {
     reportLevel = Confidence.LOW
     ignoreFailures = false
     excludeFilter = layout.projectDirectory.file("config/spotbugs/spotbugs-excludes.xml")
+}
+
+tasks.withType<com.github.spotbugs.snom.SpotBugsTask>().configureEach {
+    reports.create("html") {
+        required = true
+    }
 }
 
 jacoco {

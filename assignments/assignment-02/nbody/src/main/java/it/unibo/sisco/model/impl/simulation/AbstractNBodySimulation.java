@@ -1,42 +1,36 @@
 package it.unibo.sisco.model.impl.simulation;
 
-import it.unibo.sisco.model.api.Body;
-import it.unibo.sisco.model.api.NBodySimulation;
-import it.unibo.sisco.model.exceptions.InfiniteForceException;
-import it.unibo.sisco.model.impl.geometry.Vector2D;
+import it.unibo.sisco.model.api.entity.Body;
+import it.unibo.sisco.model.api.simulation.NBodySimulation;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 /**
- * Skelet on of an {@link NBodySimulation}: it holds the bodies and the virtual
- * time, andprovides the per-body operations of a step.
+ * Skeleton of an {@link NBodySimulation}: subclasses decide how to run the two
+ * phases of a step, {@link #updateVelocity(Body)} and then
+ * {@link #updatePosition(Body)} on every body.
  *
  * <p>
- * A step has two phases, and subclasses decide how to execute them
- * (sequentially, with threads, with tasks, ...):
- *
- * <ol>
- * <li>{@link #updateVelocity(Body)} on every body: it reads the positions of
- * all the bodies
- * and writes only the velocity of its own body;</li>
- * <li>{@link #updatePosition(Body)} on every body: it reads and writes only its
- * own body.</li>
- * </ol>
- *
- * Within a phase, the operations on different bodies are independent of each
- * other, whilethe second phase must start only after the first one is complete
- * on everybody.
+ * Concurrent subclasses report with {@link #recordFailure(Throwable)} what goes
+ * wrong on their threads: {@link #step()} then throws an
+ * {@link IllegalStateException} with that cause, in this step and in every
+ * following one.
  */
 public abstract class AbstractNBodySimulation implements NBodySimulation {
 
     /**
-     * List containing the {@link Body} objects to simulate.
+     * Default virtual time elapsed at each step.
      */
-    protected final List<Body> bodies;
+    protected static final double DEFAULT_DT = 0.001;
+
+    private final List<Body> bodies;
     private final double dt;
-    private long iteration;
-    private double virtualTime;
-    private long simulationNanos;
+    private final AtomicReference<Throwable> failure = new AtomicReference<>();
+    private final AtomicLong iteration = new AtomicLong();
+    private final AtomicLong computeNanos = new AtomicLong();
 
     /**
      * Builds a simulation over a set of bodies.
@@ -45,7 +39,7 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
      * @param dt     the virtual time elapsed at each step
      * @throws IllegalArgumentException if {@code dt} is not positive
      */
-    protected AbstractNBodySimulation(final List<? extends Body> bodies, final double dt) {
+    protected AbstractNBodySimulation(final List<Body> bodies, final double dt) {
         if (dt <= 0) {
             throw new IllegalArgumentException("The time step must be positive: " + dt);
         }
@@ -57,38 +51,52 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
     public final void step() {
         final long start = System.nanoTime();
         this.computeStep();
-        this.simulationNanos += System.nanoTime() - start;
-        this.virtualTime += this.dt;
-        this.iteration++;
+        this.computeNanos.addAndGet(System.nanoTime() - start);
+        if (this.failure.get() != null) {
+            throw new IllegalStateException("The simulation step failed", this.failure.get());
+        }
+        this.iteration.incrementAndGet();
     }
 
     /**
-     * Executes the two phases of a step on every body, using
-     * {@link #updateVelocity(Body)}
-     * and {@link #updatePosition(Body)}.
+     * Runs both phases on every body, returning when the step is complete.
      */
     protected abstract void computeStep();
 
     /**
-     * First phase of a step on a body: updates its velocity according to the total
-     * force
-     * exerted by the other bodies.
+     * First phase of a step: updates the velocity of a body from the positions of
+     * all the bodies.
      *
      * @param b the body to update
      */
     protected final void updateVelocity(final Body b) {
-        final Vector2D acc = computeTotalForceOn(b).scalarMul(1.0 / b.getMass());
-        b.updateVelocity(acc, dt);
+        b.updateVelocity(b.computeTotalGForceBy(this.bodies).scalarMul(1.0 / b.getMass()), this.dt);
     }
 
     /**
-     * Second phase of a step on a body: updates its position according to its
-     * velocity.
+     * Second phase of a step: updates the position of a body from its velocity.
      *
      * @param b the body to update
      */
     protected final void updatePosition(final Body b) {
-        b.updatePos(dt);
+        b.updatePos(this.dt);
+    }
+
+    /**
+     * Splits the bodies into contiguous blocks of almost the same size, so that
+     * every body is updated by a single thread.
+     *
+     * @param numThreads the maximum number of blocks
+     * @return at least one block; together, the blocks contain every body in order
+     * @throws IllegalArgumentException if {@code numThreads} is not positive
+     */
+    protected final List<List<Body>> splitIntoBlocks(final int numThreads) {
+        if (numThreads < 1) {
+            throw new IllegalArgumentException("The number of threads must be positive: " + numThreads);
+        }
+        final int n = this.bodies.size();
+        final int k = Math.max(1, Math.min(n, numThreads));
+        return IntStream.range(0, k).mapToObj(i -> this.bodies.subList(i * n / k, (i + 1) * n / k)).toList();
     }
 
     @Override
@@ -103,40 +111,35 @@ public abstract class AbstractNBodySimulation implements NBodySimulation {
 
     @Override
     public final double getVirtualTime() {
-        return this.virtualTime;
+        return this.iteration.get() * this.dt;
     }
 
     @Override
     public final long getIteration() {
-        return this.iteration;
+        return this.iteration.get();
     }
 
     @Override
     public final long getTotalComputeNanos() {
-        return this.simulationNanos;
+        return this.computeNanos.get();
     }
 
     /**
-     * Returns the virtual time elapsed at each step.
-     *
-     * @return the time step
+     * Does nothing: subclasses that use threads release them here.
      */
-    public final double getTimeStep() {
-        return dt;
+    @Override
+    public void close() {
+        // No resources to release by default
     }
 
-    private Vector2D computeTotalForceOn(final Body b) {
-        Vector2D totalForce = Vector2D.ZERO;
-        for (final Body other : bodies) {
-            if (!b.equals(other)) {
-                try {
-                    totalForce = totalForce.sum(b.computeGForceBy(other));
-                } catch (final InfiniteForceException ignored) {
-                    // bodies in the same position: the force is ignored, as in the reference
-                    // version
-                }
-            }
-        }
-        return totalForce;
+    /**
+     * Records what made the current step fail on another thread; only the first
+     * cause is kept. It must be called before the thread that drives the
+     * simulation is released, so that {@link #step()} sees it.
+     *
+     * @param cause what made the step fail
+     */
+    protected final void recordFailure(final Throwable cause) {
+        this.failure.compareAndSet(null, cause);
     }
 }

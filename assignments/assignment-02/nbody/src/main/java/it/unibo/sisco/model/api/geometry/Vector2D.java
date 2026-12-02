@@ -1,6 +1,4 @@
-package it.unibo.sisco.model.impl.geometry;
-
-import it.unibo.sisco.model.exceptions.NullVectorException;
+package it.unibo.sisco.model.api.geometry;
 
 /**
  * An immutable vector in a 2D space. Every operation returns a new vector, so
@@ -34,7 +32,7 @@ public record Vector2D(double x, double y) {
      * @return the sum of the two vectors
      */
     public Vector2D sum(final Vector2D v) {
-        return new Vector2D(x + v.x(), y + v.y());
+        return new Vector2D(this.x + v.x(), this.y + v.y());
     }
 
     /**
@@ -44,7 +42,7 @@ public record Vector2D(double x, double y) {
      * @return the scaled vector
      */
     public Vector2D scalarMul(final double k) {
-        return new Vector2D(x * k, y * k);
+        return new Vector2D(this.x * k, this.y * k);
     }
 
     /**
@@ -53,22 +51,22 @@ public record Vector2D(double x, double y) {
      * @return the module of the vector
      */
     public double module() {
-        return Math.sqrt(x * x + y * y);
+        return Math.sqrt(this.x * this.x + this.y * this.y);
     }
 
     /**
      * Computes the unit vector with the same direction of this one, that is a
-     * vector with
-     * module {@code 1}.
+     * vector with module {@code 1}.
      *
      * @return the normalized vector
-     * @throws NullVectorException if this vector is the null vector
+     * @throws ArithmeticException if this vector is the null vector, which has no
+     *                             direction
      */
-    public Vector2D normalize() throws NullVectorException {
-        final double mod = module();
+    public Vector2D normalize() {
+        final double mod = this.module();
         if (mod > 0) {
-            return new Vector2D(x / mod, y / mod);
+            return new Vector2D(this.x / mod, this.y / mod);
         }
-        throw new NullVectorException();
+        throw new ArithmeticException("The null vector cannot be normalized");
     }
 }

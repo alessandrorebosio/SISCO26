@@ -3,7 +3,7 @@ package it.unibo.sisco.view.impl;
 import it.unibo.sisco.controller.api.Configuration;
 import it.unibo.sisco.controller.api.Controller;
 import it.unibo.sisco.controller.api.SimulationEvents;
-import it.unibo.sisco.model.api.Body;
+import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.view.api.SimulationView;
 import it.unibo.sisco.view.impl.panel.BodyShape;
 import it.unibo.sisco.view.impl.panel.InitPanel;
@@ -21,7 +21,7 @@ import javax.swing.SwingUtilities;
 /**
  * Swing implementation of {@link SimulationView}: a window that draws the
  * bodies and shows the virtual time, the number of steps and steps per second
- * of computation time.
+ * of computation time, and updates the controls on lifecycle changes.
  *
  * <p>
  * Every Swing component is created and updated on the Event Dispatch Thread.
@@ -33,10 +33,13 @@ import javax.swing.SwingUtilities;
 public final class SwingSimulationView implements SimulationView {
 
     private static final double NANOS_PER_SECOND = 1_000_000_000.0;
+    private static final int MIN_WIDTH = 700;
+    private static final int MIN_HEIGHT = 500;
 
     private final Controller controller;
     private final JFrame frame;
     private JPanel currentPanel;
+
     /**
      * Builds and shows the window of the view. It blocks until the window is
      * created.
@@ -49,7 +52,7 @@ public final class SwingSimulationView implements SimulationView {
         this.controller = controller;
         this.frame = new JFrame("Bodies Simulation");
         this.frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        this.frame.setMinimumSize(new Dimension(700, 500));
+        this.frame.setMinimumSize(new Dimension(MIN_WIDTH, MIN_HEIGHT));
         this.frame.setSize(w, h);
         this.frame.setLocationByPlatform(true);
         this.frame.setAlwaysOnTop(true);
@@ -77,10 +80,30 @@ public final class SwingSimulationView implements SimulationView {
             this.frame.setContentPane(this.currentPanel);
             this.frame.revalidate();
             this.frame.repaint();
-            SwingUtilities.invokeLater(
-                () -> ((SimulationPanel) this.currentPanel).getDrawPanel().requestFocusInWindow()
-            );
+            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.SET_CONFIGURATION);
+            SwingUtilities.invokeLater(((SimulationPanel) this.currentPanel)::focusDrawing);
         });
+    }
+
+    @Override
+    public void simulationStarted() {
+        runOnEdt(() ->
+            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.START)
+        );
+    }
+
+    @Override
+    public void simulationPaused() {
+        runOnEdt(() ->
+            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.PAUSE)
+        );
+    }
+
+    @Override
+    public void simulationSingleStep() {
+        runOnEdt(() ->
+            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.STEP)
+        );
     }
 
     @Override
@@ -93,6 +116,15 @@ public final class SwingSimulationView implements SimulationView {
             .toList();
         runOnEdt(() -> {
             ((SimulationPanel) this.currentPanel).display(shapes, nanos, vt, iteration, stepsPerSecond);
+        });
+    }
+
+    @Override
+    public void simulationOver(final long timeElapsedNanos) {
+        runOnEdt(() -> {
+            if (this.currentPanel instanceof SimulationPanel panel) {
+                panel.showSimulationOver(timeElapsedNanos);
+            }
         });
     }
 
@@ -110,11 +142,4 @@ public final class SwingSimulationView implements SimulationView {
         }
     }
 
-    @Override
-    public void simulationOver(final long timeElapsedNanos) {
-        runOnEdt(() -> {
-            if (this.currentPanel instanceof SimulationPanel panel)
-                panel.showSimulationOver(timeElapsedNanos);
-        });
-    }
 }

@@ -29,17 +29,10 @@ public final class JPFVerificationMain {
         final NBodySimulation sequential = new SequentialNBodySimulation(seqBodies);
         runSteps(sequential, N_STEPS);
 
-        // 2. Verifica NThreadNBodySimulation + MonitorBarrier
         /*final List<Body> nThreadBodies = BodySets.random(N_BODIES, SEED);
-        final NBodySimulation nThreadSim = new NThreadNBodySimulation(nThreadBodies);
+        final NBodySimulation nThreadSim = new ThreadedNBodySimulation(nThreadBodies);
         runSteps(nThreadSim, N_STEPS);
         assertSameState(seqBodies, nThreadBodies);
-
-        // 3. Verifica FixedThreadNBodySimulation + MonitorBarrier
-        final List<Body> fixedThreadBodies = BodySets.random(N_BODIES, SEED);
-        final NBodySimulation fixedThreadSim = new FixedThreadNBodySimulation(fixedThreadBodies);
-        runSteps(fixedThreadSim, N_STEPS);
-        assertSameState(seqBodies, fixedThreadBodies);
         */
     }
 

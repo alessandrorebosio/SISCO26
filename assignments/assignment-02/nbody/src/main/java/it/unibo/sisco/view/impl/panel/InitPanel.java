@@ -28,15 +28,12 @@ import it.unibo.sisco.model.api.simulation.SimulatorTypes;
 public final class InitPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int DEFAULT_ITERATIONS = 100;
-    private static final int DEFAULT_BODIES = 5000;
     private static final int FIELD_COLUMNS = 10;
     private static final int PADDING = 8;
     private static final int SECTION_GAP = 16;
     private static final int MIN_VALUE = 1;
     private static final int STEP = 1;
     private static final float TITLE_FONT_SIZE = 24f;
-    private static final int DEFAULT_THREAD_NUMBER = Runtime.getRuntime().availableProcessors() + 1;
 
     private final JComboBox<SimulatorTypes> simulators;
     private final JSpinner bodiesNumber;
@@ -54,14 +51,16 @@ public final class InitPanel extends JPanel {
         this.onConfirm = Objects.requireNonNull(onConfirm);
         this.setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 
+        // The thread simulator has a default thread count, which the sequential one lacks
+        final Configuration defaults = new Configuration(SimulatorTypes.SYSTEM_THREAD);
         this.simulators = new JComboBox<>(SimulatorTypes.values());
         this.bodiesNumber = createNumberSpinner();
-        this.bodiesNumber.setValue(DEFAULT_BODIES);
+        this.bodiesNumber.setValue(defaults.bodies());
         this.iterationsNumber = createNumberSpinner();
-        this.iterationsNumber.setValue(DEFAULT_ITERATIONS);
+        this.iterationsNumber.setValue(defaults.iterations());
         this.threadNumberLabel = new JLabel("Threads number");
         this.threadNumber = createNumberSpinner();
-        this.threadNumber.setValue(DEFAULT_THREAD_NUMBER);
+        this.threadNumber.setValue(defaults.threadsNumber().orElseThrow());
         this.updateThreadVisibility();
         this.simulators.addItemListener(e -> this.updateThreadVisibility());
 

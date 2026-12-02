@@ -23,7 +23,7 @@ repositories {
     mavenCentral()
 }
 
-// `./gradlew run` starts the simulation with the Swing GUI.
+// `./gradlew run` starts the simulation with the Swing GUI; options go in --args, e.g. `./gradlew run --args="--body=500 --cli"`.
 application {
     mainClass = "it.unibo.sisco.Main"
 }

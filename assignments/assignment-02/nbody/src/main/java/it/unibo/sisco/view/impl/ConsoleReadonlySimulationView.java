@@ -2,13 +2,17 @@ package it.unibo.sisco.view.impl;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import it.unibo.sisco.controller.api.Configuration;
+import it.unibo.sisco.controller.api.Controller;
+import it.unibo.sisco.controller.api.SimulationEvents;
 import it.unibo.sisco.model.api.entity.Body;
 import it.unibo.sisco.view.api.SimulationView;
 
 /**
- * Read-only console implementation of {@link SimulationView}: it prints the
+ * Console implementation of {@link SimulationView}: it starts the simulation as
+ * soon as it is initialised, since there is no Start button, and prints the
  * selected configuration, progress, lifecycle notifications and elapsed time
  * to standard output.
  */
@@ -17,11 +21,29 @@ public final class ConsoleReadonlySimulationView implements SimulationView {
 
     private static final double NANOS_PER_SECOND = 1_000_000_000.0;
     private static final int DISPLAYS_PER_DOT = 10;
+
+    private final Controller controller;
     private int executed;
 
+    /**
+     * Creates a console view.
+     *
+     * @param controller the controller to start when the view is initialised
+     */
+    public ConsoleReadonlySimulationView(final Controller controller) {
+        this.controller = controller;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>
+     * There is no Start button on the console, so the simulation is started
+     * here: it must already have been configured.
+     */
     @Override
     public void init() {
-        // Do nothing
+        this.controller.handleEvent(SimulationEvents.START, Optional.empty());
     }
 
     @Override
@@ -34,12 +56,10 @@ public final class ConsoleReadonlySimulationView implements SimulationView {
 
     @Override
     public void selectedConfiguration(final Configuration config) {
-        System.out.println("SELECTED SIMULATOR: " + config.simulator());
-        System.out.println("BODIES: " + config.bodies());
-        System.out.println("ITERATIONS: " + config.iterations());
-        if (config.threadsNumber().isPresent()) {
-            System.out.println("THREADS NUMBER: " + config.threadsNumber().get());
-        }
+        System.out.println("Simulator: " + config.simulator()
+            + ", bodies: " + config.bodies()
+            + ", iterations: " + config.iterations()
+            + config.threadsNumber().map(threads -> ", threads: " + threads).orElse(""));
     }
 
     @Override

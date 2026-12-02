@@ -62,7 +62,7 @@ final class FailingBody implements Body {
     }
 
     @Override
-    public Vector2D computeTotalGForceBy(final List<? extends Body> bodies) {
+    public Vector2D computeTotalGForceBy(final List<Body> bodies) {
         return Vector2D.ZERO;
     }
 

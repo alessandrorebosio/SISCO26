@@ -52,9 +52,11 @@ public final class BodyWorker implements Worker {
         this.updatePosition = updatePosition;
         this.onFailure = onFailure;
         // a phase that throws ends the thread: the handler takes its place
-        this.thread = Thread.ofPlatform().name(name).daemon()
-                .uncaughtExceptionHandler((t, e) -> this.fail(e))
-                .unstarted(this::work);
+        this.thread = Thread.ofPlatform()
+            .name(name)
+            .daemon()
+            .uncaughtExceptionHandler((t, e) -> this.fail(e))
+            .unstarted(this::work);
     }
 
     @Override

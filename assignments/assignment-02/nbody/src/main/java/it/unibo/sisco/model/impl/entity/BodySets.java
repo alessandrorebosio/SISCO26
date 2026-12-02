@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
 
+import com.google.common.base.Preconditions;
+
 /**
  * Factory of body sets to initialise a simulation. Every set is an unmodifiable
  * list of new bodies, with identifiers from {@code 0} to {@code size - 1}.
@@ -49,9 +51,7 @@ public final class BodySets {
      * @throws IllegalArgumentException if {@code nBodies} is negative
      */
     public static List<Body> random(final int nBodies, final long seed) {
-        if (nBodies < 0) {
-            throw new IllegalArgumentException("The number of bodies cannot be negative: " + nBodies);
-        }
+        Preconditions.checkArgument(nBodies >= 0, "The number of bodies cannot be negative: " + nBodies);
         final Random rand = new Random(seed);
         return IntStream.range(0, nBodies).<Body>mapToObj(i -> {
             final double x = -1.0 + 2.0 * rand.nextDouble();

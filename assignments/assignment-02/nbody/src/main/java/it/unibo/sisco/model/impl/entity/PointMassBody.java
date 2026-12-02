@@ -88,7 +88,7 @@ public final class PointMassBody implements Body {
      * computes one square root and allocates no intermediate vector.
      */
     @Override
-    public Vector2D computeTotalGForceBy(final List<? extends Body> bodies) {
+    public Vector2D computeTotalGForceBy(final List<Body> bodies) {
         double fx = 0;
         double fy = 0;
         for (final Body other : bodies) {

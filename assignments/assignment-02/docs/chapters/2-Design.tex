@@ -20,8 +20,8 @@ In questo modo le versioni concorrenti si occupano solo di dividere il lavoro e 
     \node[box] (api) {\shortstack{\textit{\small interfaccia}\\NBodySimulation}};
     \node[box, below=0.7cm of api] (abs) {AbstractNBodySimulation};
     \node[box, below=1.1cm of abs] (thr) {ThreadNBodySimulation};
-    \node[box, left=0.35cm of thr] (seq) {SequentialNBodySimulation};
-    \node[box, right=0.35cm of thr] (exe) {ExecutorNBodySimulation};
+    \node[box, left=0.25cm of thr] (seq) {SequentialNBodySimulation};
+    \node[box, right=0.25cm of thr] (exe) {ExecutorsNBodySimulation};
     \draw[gen, dashed] (abs) -- (api);
     \draw[gen] (thr) -- (abs);
     \draw[gen] (seq.north) |- ($(abs.south)!0.5!(thr.north)$) -| (abs.south);
@@ -61,13 +61,12 @@ Se un thread viene interrotto o un \texttt{BodyWorker} termina, la barriera si r
 % 2.3.1 - STRUCTURE
 % ======================================================
 \subsection{Struttura}
-I corpi vengono divisi in tanti blocchi quanti sono i core, e a ogni blocco viene assegnato un worker.
-I worker sono creati una volta sola, all'inizio, e vengono riutilizzati per tutti i passi.
-Il thread che chiama \texttt{step()}, il \emph{master}, li coordina tramite tre barriere:
+I corpi vengono divisi in blocchi, uno per thread, e a ogni blocco viene assegnato un worker.
+I worker sono creati una sola volta e riutilizzati per tutti i passi.
+Il thread che chiama \texttt{step()}, il \emph{master}, li coordina tramite due barriere:
 \begin{itemize}
-  \item \texttt{start}, tra master e worker, per far partire il passo;
-  \item \texttt{phase}, tra i soli worker, per separare le due fasi;
-  \item \texttt{end}, tra master e worker, per chiudere il passo.
+  \item \texttt{stepBarrier}, tra master e worker, attraversata all'inizio e alla fine di ogni passo;
+  \item \texttt{phaseBarrier}, tra i soli worker, che separa le due fasi.
 \end{itemize}
 
 % ======================================================
@@ -75,10 +74,10 @@ Il thread che chiama \texttt{step()}, il \emph{master}, li coordina tramite tre 
 % ======================================================
 \subsection{Comportamento}
 Un passo si svolge come in \cref{fig:passo}.
-Quando il master arriva su \texttt{start}, i worker partono e calcolano le velocità del proprio blocco.
-Chi finisce prima aspetta gli altri su \texttt{phase}; poi tutti aggiornano le posizioni e si ritrovano su \texttt{end}.
-A quel punto il master aggiorna il tempo virtuale, mentre i worker tornano ad aspettare su \texttt{start} il passo successivo.
-A fine simulazione il master chiama \texttt{shutdown()} e i worker terminano.
+Quando il master raggiunge \texttt{stepBarrier}, i worker calcolano le velocità del proprio blocco.
+Chi termina prima attende gli altri su \texttt{phaseBarrier}; successivamente tutti aggiornano le posizioni e si ritrovano, insieme al master, su \texttt{stepBarrier}.
+A quel punto il master aggiorna il tempo virtuale, mentre i worker attendono il passo successivo.
+A fine simulazione il metodo \texttt{close()} interrompe i worker.
 
 \begin{figure}[H]
   \centering
@@ -91,7 +90,7 @@ A fine simulazione il master chiama \texttt{shutdown()} e i worker terminano.
     \foreach \y/\name in {0/master, -1/worker 1, -2/worker 2, -3/worker 3}
       \node[anchor=east, font=\small] at (-0.2, \y) {\name};
     % barriers
-    \foreach \x/\name in {0/start, 5.2/phase, 8.6/end}
+    \foreach \x/\name in {0/stepBarrier, 5.2/phaseBarrier, 8.6/stepBarrier}
       \draw[dashed, thick] (\x, 0.7) node[above, font=\ttfamily\small] {\name} -- (\x, -3.5);
     % master
     \draw[wait] (0, 0) -- (8.6, 0);
@@ -115,7 +114,7 @@ A fine simulazione il master chiama \texttt{shutdown()} e i worker terminano.
   \label{fig:passo}
 \end{figure}
 
-La barriera \texttt{phase} garantisce che nessuno aggiorni le posizioni mentre un altro le sta ancora leggendo, mentre \texttt{end} garantisce che il master veda solo stati completi.
+La \texttt{phaseBarrier} garantisce che nessuna posizione venga aggiornata mentre un altro worker la sta ancora leggendo, mentre il secondo attraversamento di \texttt{stepBarrier} garantisce che il master osservi solo stati completi.
 Il modello FSP di questo comportamento è descritto nel \cref{chap:fsp}.
 
 % ======================================================
@@ -130,21 +129,17 @@ Il modello FSP di questo comportamento è descritto nel \cref{chap:fsp}.
 % 2.4.1 - STRUCTURE
 % ======================================================
 \subsection{Struttura}
-La versione task-based utilizza un \emph{fixed thread pool}, creato una sola volta e condiviso da tutti i passi.
-Anziché dividere i corpi in blocchi, per ogni fase viene creato un task per corpo, e il pool li distribuisce dinamicamente tra i thread (\emph{load balancing}), al costo di $2N$ task per passo.
-
-Non serve una barriera dedicata: il ruolo è svolto da
-\begin{center}
-  \texttt{CompletableFuture.allOf(...).join()}
-\end{center}
-che attende il completamento di tutti i task di una fase.
+La versione task-based utilizza un \emph{fixed thread pool}, creato insieme alla simulazione e riutilizzato per tutti i passi.
+Per ogni fase viene creato un task per corpo, che il pool distribuisce dinamicamente tra i thread (\emph{load balancing}), al costo di $2N$ task per passo.
+La barriera è sostituita dal metodo \texttt{invokeAll()} di \texttt{ExecutorService}, che termina solo al completamento di tutti i task sottomessi.
 
 % ======================================================
 % 2.4.2 - BEHAVIOUR
 % ======================================================
 \subsection{Comportamento}
-A ogni passo il master sottomette un task \texttt{updateVelocity(b)} per ogni corpo e ne attende il completamento; solo dopo sottomette i task \texttt{updatePosition(b)} e attende di nuovo.
+A ogni passo il master sottomette un task \texttt{updateVelocity(b)} per ogni corpo e ne attende il completamento; solo successivamente sottomette i task \texttt{updatePosition(b)}.
 Si ottengono così le stesse garanzie della versione multithread (vedi \cref{sec:design_thread}), con la sincronizzazione delegata all'Executor Framework.
+A fine simulazione il metodo \texttt{close()} termina il pool tramite \texttt{shutdownNow()}.
 
 % ======================================================
 %

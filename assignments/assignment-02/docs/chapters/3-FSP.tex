@@ -76,7 +76,7 @@ COUNT[c:0..P] =
   \label{fig:barriera}
 \end{figure}
 
-Le barriere sono \texttt{start}, \texttt{phase} ed \texttt{end}, come nel \cref{sec:design_thread}.
+Le barriere del modello sono \texttt{start}, \texttt{phase} ed \texttt{end}: \texttt{phase} corrisponde alla \texttt{phaseBarrier} (vedi \cref{sec:design_thread}), mentre \texttt{start} ed \texttt{end} modellano i due attraversamenti della \texttt{stepBarrier}, che avvengono sempre in alternanza.
 Su \texttt{start} il master può anche fare \texttt{shutdown}, che termina tutti i thread e tutte le barriere.
 
 % ======================================================

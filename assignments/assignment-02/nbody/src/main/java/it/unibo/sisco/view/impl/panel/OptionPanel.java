@@ -32,12 +32,12 @@ public final class OptionPanel extends JPanel {
     private final JButton startButton;
     private final JButton pauseButton;
     private final JButton stepButton;
+    private final JButton stopButton;
     private final JLabel virtualTimeLabel;
     private final JLabel iterationsLabel;
     private final JLabel stepsPerSecondLabel;
     private final JLabel realTimeLabel;
-    private final JLabel statusLabel;
-    private final JLabel elapsedTimeLabel;
+    private final JLabel endLabel;
 
     /**
      * Creates the simulation options panel.
@@ -52,24 +52,25 @@ public final class OptionPanel extends JPanel {
         this.startButton = new JButton("Start");
         this.pauseButton = new JButton("Pause");
         this.stepButton = new JButton("Step");
+        this.stopButton = new JButton("Stop");
         this.virtualTimeLabel = new JLabel("Virtual time: 0.00");
         this.iterationsLabel = new JLabel("Iterations: 0");
         this.stepsPerSecondLabel = new JLabel("Step/sec: 0");
         this.realTimeLabel = new JLabel("Computation time: 0.0 s");
-        this.statusLabel = new JLabel("SIMULATION OVER");
-        this.statusLabel.setVisible(false);
-        this.elapsedTimeLabel = new JLabel();
-        this.elapsedTimeLabel.setVisible(false);
+        this.endLabel = new JLabel("SIMULATION OVER");
+        this.endLabel.setVisible(false);
 
         this.startButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.START));
         this.pauseButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.PAUSE));
         this.stepButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.STEP));
+        this.stopButton.addActionListener(e -> this.eventHandler.accept(SimulationEvents.STOP));
 
         final JPanel controls = new JPanel(new GridLayout(0, 1, 0, BUTTON_GAP));
         controls.setAlignmentX(LEFT_ALIGNMENT);
         controls.add(this.startButton);
         controls.add(this.pauseButton);
         controls.add(this.stepButton);
+        controls.add(this.stopButton);
 
         final JPanel sidebarContent = new JPanel();
         sidebarContent.setLayout(new BoxLayout(sidebarContent, BoxLayout.Y_AXIS));
@@ -101,8 +102,7 @@ public final class OptionPanel extends JPanel {
         sidebarContent.add(Box.createVerticalStrut(BUTTON_GAP * 2));
 
         // SIMULATION OVER
-        sidebarContent.add(this.statusLabel);
-        sidebarContent.add(this.elapsedTimeLabel);
+        sidebarContent.add(this.endLabel);
 
         // ZOOM LABEL
         final JLabel zoomLabel = new JLabel("Zoom: UP / DOWN arrows");
@@ -134,17 +134,14 @@ public final class OptionPanel extends JPanel {
     }
 
     /**
-     * Shows the completion status and disables the simulation controls.
+     * Shows the completion status. The simulation controls are updated
+     * separately through {@link #updateControls(SimulationEvents)}.
      *
-     * @param elapsedNanos accumulated computation time in nanoseconds
+     * @param elapsedNanos final accumulated computation time in nanoseconds,
+     *                     already shown in the statistics
      */
     public void showSimulationOver(final long elapsedNanos) {
-        this.startButton.setEnabled(false);
-        this.pauseButton.setEnabled(false);
-        this.stepButton.setEnabled(false);
-        this.statusLabel.setVisible(true);
-        this.elapsedTimeLabel.setText(formatTime("Elapsed time", elapsedNanos));
-        this.elapsedTimeLabel.setVisible(true);
+        this.endLabel.setVisible(true);
     }
 
     private static String formatTime(final String label, final long elapsedNanos) {
@@ -161,5 +158,6 @@ public final class OptionPanel extends JPanel {
         this.startButton.setEnabled(allowedEvents.contains(SimulationEvents.START));
         this.pauseButton.setEnabled(allowedEvents.contains(SimulationEvents.PAUSE));
         this.stepButton.setEnabled(allowedEvents.contains(SimulationEvents.STEP));
+        this.stopButton.setEnabled(allowedEvents.contains(SimulationEvents.STOP));
     }
 }

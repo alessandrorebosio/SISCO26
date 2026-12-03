@@ -87,23 +87,39 @@ public final class SwingSimulationView implements SimulationView {
 
     @Override
     public void simulationStarted() {
-        runOnEdt(() ->
-            ((SimulationPanel) this.currentPanel).updateControls(SimulationEvents.START)
-        );
+        runOnEdt(() -> {
+            if (this.currentPanel instanceof SimulationPanel panel) {
+                panel.updateControls(SimulationEvents.START);
+            }
+        });
     }
 
     @Override
     public void simulationPaused() {
-        runOnEdt(() ->
-            ((SimulationPanel) this.currentPanel).updateControls(SimulationEvents.PAUSE)
-        );
+        runOnEdt(() -> {
+            if (this.currentPanel instanceof SimulationPanel panel) {
+                panel.updateControls(SimulationEvents.PAUSE);
+            }
+        });
     }
 
     @Override
     public void simulationSingleStep() {
-        runOnEdt(() ->
-            ((SimulationPanel) this.currentPanel).updateControls(SimulationEvents.STEP)
-        );
+        runOnEdt(() -> {
+            if (this.currentPanel instanceof SimulationPanel panel) {
+                panel.updateControls(SimulationEvents.STEP);
+            }
+        });
+    }
+
+    @Override
+    public void simulationOver(final long timeElapsedNanos) {
+        runOnEdt(() -> {
+            if (this.currentPanel instanceof SimulationPanel panel) {
+                panel.updateControls(SimulationEvents.STOP);
+                panel.showSimulationOver(timeElapsedNanos);
+            }
+        });
     }
 
     @Override
@@ -116,15 +132,6 @@ public final class SwingSimulationView implements SimulationView {
             .toList();
         runOnEdt(() -> {
             ((SimulationPanel) this.currentPanel).display(shapes, nanos, vt, iteration, stepsPerSecond);
-        });
-    }
-
-    @Override
-    public void simulationOver(final long timeElapsedNanos) {
-        runOnEdt(() -> {
-            if (this.currentPanel instanceof SimulationPanel panel) {
-                panel.showSimulationOver(timeElapsedNanos);
-            }
         });
     }
 

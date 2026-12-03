@@ -94,6 +94,7 @@ public final class SimulationController implements Controller {
                 this.state = ControllerState.PAUSED;
             }
         }
+        this.simulator.close();
         if (this.view != null) {
             this.view.simulationOver(this.simulator.getTotalComputeNanos());
         }
@@ -130,6 +131,9 @@ public final class SimulationController implements Controller {
                     this.view.simulationSingleStep();
                 }
                 this.state = ControllerState.STEP;
+                break;
+            case STOP:
+                this.state = ControllerState.FINISHED;
                 break;
         }
     }

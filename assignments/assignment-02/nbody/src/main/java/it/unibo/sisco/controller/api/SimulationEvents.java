@@ -25,17 +25,25 @@ public enum SimulationEvents {
     /**
      * Executes one step while configured or paused.
      */
-    STEP;
+    STEP,
 
     /**
-     * Returns the events that may follow this event.
+     * Stops the simulation and terminates its lifecycle.
+     */
+    STOP;
+
+    /**
+     * Returns the events that may follow this event, or an empty set if this
+     * event ends the simulation.
      *
      * @return the allowed next events
      */
     public Set<SimulationEvents> getNextPossibleEvents() {
         return switch (this) {
-            case START -> Set.of(PAUSE);
-            case SET_CONFIGURATION, PAUSE, STEP -> Set.of(START, STEP);
+            case START -> Set.of(PAUSE, STOP);
+            case SET_CONFIGURATION -> Set.of(START, STEP);
+            case PAUSE, STEP -> Set.of(START, STEP, STOP);
+            case STOP -> Set.of();
         };
     }
 }

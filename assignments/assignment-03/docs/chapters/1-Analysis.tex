@@ -11,11 +11,21 @@
 % 1.1.1 - PDF INVENTORY
 % ======================================================
 \subsection{Inventario dei file PDF}
+\label{subsec:inventario}
+Si vuole realizzare una libreria, chiamata \texttt{MyLib}, che fornisce un metodo \textbf{asincrono} \texttt{getPDFInventory}.
+Il metodo riceve una directory $D$ e restituisce un \emph{inventario} di tutti i file PDF che si trovano in $D$ e nelle sue sottodirectory, a qualsiasi livello.
+Per ogni file l'inventario contiene il \textbf{nome}, la \textbf{posizione} nel file system e il \textbf{numero di pagine}, letto con la libreria \emph{Apache PDFBox}.
+
+Il metodo è asincrono: chi lo chiama non resta bloccato, ma riceve subito il controllo e ottiene l'inventario più tardi, quando è pronto.
 
 % ======================================================
 % 1.1.2 - INTERACTIVE EXTENSION
 % ======================================================
 \subsection{Estensione interattiva}
+\label{subsec:estensione}
+La seconda parte chiede di estendere la libreria in modo \emph{interattivo}.
+Invece di ricevere l'inventario solo alla fine, chi usa la libreria deve poter ricevere gli \textbf{aggiornamenti} man mano che l'inventario cresce, ad esempio a ogni nuovo PDF trovato.
+Le funzionalità vengono mostrate con una semplice interfaccia grafica, che in modo opzionale permette anche di \textbf{interrompere} il processo prima che sia terminato.
 
 % ======================================================
 %
@@ -23,21 +33,41 @@
 %
 % ======================================================
 \section{Aspetti rilevanti per la concorrenza}
+\label{sec:aspetti_concorrenza}
+Il lavoro da svolgere è quasi tutto \emph{I/O}: leggere il contenuto delle directory e aprire i file PDF.
+Se eseguite una dopo l'altra, queste operazioni lasciano il processore inattivo per la maggior parte del tempo: il punto centrale è sovrapporre le attese di I/O senza bloccare il chiamante.
 
 % ======================================================
 % 1.2.1 - DIRECTORY TRAVERSAL
 % ======================================================
 \subsection{Visita delle directory}
+La struttura da visitare è un albero: ogni directory può contenere file e altre directory.
+Non si sa in anticipo quanto sia grande né quanto sia profondo, quindi il lavoro non si può dividere a priori ma emerge durante la visita.
+
+Le sottodirectory sono indipendenti tra loro e si possono visitare in parallelo.
+Una directory però si può visitare solo dopo averla trovata leggendo il contenuto della directory che la contiene.
 
 % ======================================================
 % 1.2.2 - PDF READING
 % ======================================================
 \subsection{Lettura dei file PDF}
+Per conoscere il numero di pagine bisogna aprire ogni file PDF, ed è l'operazione più costosa.
+Anche qui i file sono indipendenti: la lettura di un PDF non dipende dagli altri, quindi più file si possono leggere contemporaneamente.
+
+Il numero di file letti nello stesso momento va però limitato, perché aprirne troppi insieme può esaurire le risorse del sistema, come i descrittori dei file e la memoria.
+Un file che non si riesce a leggere, ad esempio perché danneggiato, non deve far fallire l'intero inventario.
 
 % ======================================================
 % 1.2.3 - RESULT COMPOSITION
 % ======================================================
 \subsection{Composizione del risultato}
+I risultati delle singole letture arrivano in un ordine non prevedibile e vanno raccolti in un unico inventario.
+Se più attività aggiungono elementi alla stessa struttura, questa diventa \textbf{stato condiviso} e va protetta da accessi concorrenti (\emph{race condition}).
+
+Bisogna inoltre capire \emph{quando} l'inventario è completo, cioè quando tutte le directory sono state visitate e tutti i PDF letti: siccome il numero di attività non è noto all'inizio, anche questo è un problema di coordinamento.
+
+Nell'estensione interattiva il risultato non è un solo valore finale ma un \emph{flusso} di aggiornamenti, che va consegnato all'interfaccia grafica senza bloccarla.
+Se il processo viene interrotto, le attività ancora in corso devono fermarsi e non devono arrivare altri aggiornamenti.
 
 % ======================================================
 %
@@ -45,3 +75,29 @@
 %
 % ======================================================
 \section{Requisiti}
+\label{sec:requisiti}
+
+% ======================================================
+% 1.3.1 - ASYNCHRONOUS LIBRARY
+% ======================================================
+\subsection{Libreria asincrona}
+La libreria descritta nella \cref{subsec:inventario} va realizzata con due approcci diversi:
+\begin{enumerate}
+  \item \textbf{programmazione asincrona} basata su \emph{event-loop};
+  \item \textbf{Virtual Threads}.
+\end{enumerate}
+Ciascuna versione è accompagnata da un semplice programma principale che ne mostra l'uso.
+Ogni versione segue esclusivamente la disciplina del proprio approccio: il codice non va generalizzato o riusato tra le versioni quando questo andrebbe contro lo stile di ciascuna.
+
+% ======================================================
+% 1.3.2 - REACTIVE EXTENSION
+% ======================================================
+\subsection{Estensione reattiva}
+L'estensione interattiva descritta nella \cref{subsec:estensione} va progettata e realizzata con la \textbf{programmazione reattiva}, usando il framework \emph{ReactiveX} (nel nostro caso RxJava).
+È accompagnata da un'interfaccia grafica minima; la possibilità di interrompere il processo è opzionale.
+
+% ======================================================
+% 1.3.3 - MESSAGE PASSING
+% ======================================================
+\subsection{Scambio di messaggi}
+La terza parte riguarda un problema di scambio di messaggi, sincrono e asincrono, il cui testo non è ancora stato pubblicato.

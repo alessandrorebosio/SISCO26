@@ -1,8 +1,21 @@
 # PDF inventory
 
 Inventory of the PDF files found in a directory tree, for assignment-03 of the
-Concurrent Systems course. It is a Gradle project written in Java 21 that uses
-[Apache PDFBox](https://pdfbox.apache.org/) to read the PDF files.
+Concurrent Systems course. It is a Gradle project written in Java 21.
+
+## Dependencies
+
+Gradle downloads them from Maven Central; versions are set in
+`build.gradle.kts`.
+
+| Library | Version | Used for |
+|---|---|---|
+| [Apache PDFBox](https://pdfbox.apache.org/) | 3.0.7 | Reading the PDF files (number of pages) |
+| [Vert.x core](https://vertx.io/) | 5.2.3 | Asynchronous programming based on event loops |
+| [RxJava](https://github.com/ReactiveX/RxJava) | 3.1.12 | Reactive programming |
+| [Guava](https://github.com/google/guava) | 33.8.0-jre | Argument checks (`Preconditions`) |
+
+Virtual threads need no library: they are part of Java 21.
 
 ## Requirements
 
@@ -43,8 +56,8 @@ Run the example program:
 Options for the program go inside `--args`, for example
 `./gradlew run --args="..."`.
 
-The same program can be run from the runnable jar, which also contains the
-dependencies:
+The same program can be run from the runnable jar, which also contains all
+the dependencies listed above:
 
 ```bash
 ./gradlew jar

@@ -28,7 +28,7 @@ application {
     mainClass = "it.unibo.sisco.Main"
 }
 
-// `./gradlew jar` builds a single runnable jar that also contains the dependencies (PDFBox):
+// `./gradlew jar` builds a single runnable jar that also contains the dependencies:
 // `java -jar build/libs/pdfinventory-1.0.0.jar`.
 tasks.jar {
     manifest {
@@ -44,8 +44,14 @@ dependencies {
     // Annotations to suppress SpotBugs warnings (e.g. @SuppressFBWarnings)
     compileOnly("com.github.spotbugs:spotbugs-annotations:$spotbugsVersion")
 
+    // Argument checks (Preconditions)
+    implementation("com.google.guava:guava:33.8.0-jre")
     // Reading PDF files (number of pages)
     implementation("org.apache.pdfbox:pdfbox:3.0.7")
+    // Asynchronous programming based on event loops
+    implementation("io.vertx:vertx-core:5.2.3")
+    // Reactive programming
+    implementation("io.reactivex.rxjava3:rxjava:3.1.12")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")

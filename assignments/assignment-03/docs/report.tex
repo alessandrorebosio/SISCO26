@@ -1,0 +1,71 @@
+\documentclass[12pt,a4paper]{report}
+
+% ====================================================
+%
+% PACCHETTI
+%
+% ====================================================
+\usepackage{alltt, fancyvrb, url}
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{geometry}
+\usepackage{pdfpages}
+\usepackage{hyperref}
+\usepackage{textcomp}
+\usepackage{siunitx}
+\usepackage[italian]{babel}
+\usepackage[capitalise, italian]{cleveref}
+\usepackage{pdflscape}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, automata, calc, fit}
+\lstdefinestyle{java}{
+  language=Java,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{blue!50!black},
+  backgroundcolor=\color{gray!6},
+  frame=leftline, framerule=2pt, rulecolor=\color{blue!40!black},
+  xleftmargin=8pt, framexleftmargin=6pt,
+  aboveskip=10pt, belowskip=10pt,
+  columns=fullflexible, keepspaces=true,
+  showstringspaces=false
+}
+
+% ====================================================
+%
+% CONFIGURAZIONI
+%
+% ====================================================
+\geometry{margin=1in}
+\emergencystretch=3em
+\graphicspath{ {./img/} }
+\textwidth=450pt\oddsidemargin=0pt
+
+% ====================================================
+%
+% CORPO
+%
+% ====================================================
+\begin{document}
+
+\include{chapters/0-Cover}
+
+\pagenumbering{roman}
+\tableofcontents
+
+\cleardoublepage
+\pagenumbering{arabic}
+\include{chapters/1-Analysis}
+\include{chapters/2-EventLoop}
+\include{chapters/3-VirtualThreads}
+\include{chapters/4-Reactive}
+\include{chapters/5-MessagePassing}
+
+\end{document}

@@ -50,7 +50,10 @@ public final class SimulationPanel extends JPanel {
      * @param iteration the number of completed steps
      * @param stepsPerSecond simulation steps per second of computation time
      */
-    public void display(final List<BodyShape> shapes, final long elapsedNanos, final double virtualTime, final long iteration, final int stepsPerSecond) {
+    public void display(
+        final List<BodyShape> shapes, final long elapsedNanos, final double virtualTime,
+        final long iteration, final int stepsPerSecond
+    ) {
         this.drawPanel.display(shapes);
         this.optionPanel.updateStatistics(elapsedNanos, virtualTime, iteration, stepsPerSecond);
         this.drawPanel.repaint();

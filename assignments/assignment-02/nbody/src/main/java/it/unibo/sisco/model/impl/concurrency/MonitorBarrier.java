@@ -2,6 +2,8 @@ package it.unibo.sisco.model.impl.concurrency;
 
 import java.util.concurrent.BrokenBarrierException;
 
+import com.google.common.base.Preconditions;
+
 import it.unibo.sisco.model.api.concurrency.Barrier;
 
 /**
@@ -28,9 +30,7 @@ public final class MonitorBarrier implements Barrier {
      * @throws IllegalArgumentException if {@code parties} is less than 1
      */
     public MonitorBarrier(final int parties) {
-        if (parties < 1) {
-            throw new IllegalArgumentException("The barrier needs at least one party");
-        }
+        Preconditions.checkArgument(parties >= 1, "The barrier needs at least one party");
         this.parties = parties;
     }
 
@@ -45,6 +45,20 @@ public final class MonitorBarrier implements Barrier {
         } else {
             this.waitForRelease(this.generation);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>
+     * It wakes up every waiting thread, so none of them stays blocked. It is
+     * also called from {@link #await()}, which already holds the lock: monitors
+     * are reentrant.
+     */
+    @Override
+    public synchronized void breakBarrier() {
+        this.broken = true;
+        this.notifyAll();
     }
 
     /**
@@ -79,19 +93,5 @@ public final class MonitorBarrier implements Barrier {
         if (this.generation == myGeneration) {
             throw new BrokenBarrierException();
         }
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * <p>
-     * It wakes up every waiting thread, so none of them stays blocked. It is
-     * also called from {@link #await()}, which already holds the lock: monitors
-     * are reentrant.
-     */
-    @Override
-    public synchronized void breakBarrier() {
-        this.broken = true;
-        this.notifyAll();
     }
 }

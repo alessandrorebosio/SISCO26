@@ -80,7 +80,7 @@ public final class SwingSimulationView implements SimulationView {
             this.frame.setContentPane(this.currentPanel);
             this.frame.revalidate();
             this.frame.repaint();
-            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.SET_CONFIGURATION);
+            ((SimulationPanel) this.currentPanel).updateControls(SimulationEvents.SET_CONFIGURATION);
             SwingUtilities.invokeLater(((SimulationPanel) this.currentPanel)::focusDrawing);
         });
     }
@@ -88,21 +88,21 @@ public final class SwingSimulationView implements SimulationView {
     @Override
     public void simulationStarted() {
         runOnEdt(() ->
-            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.START)
+            ((SimulationPanel) this.currentPanel).updateControls(SimulationEvents.START)
         );
     }
 
     @Override
     public void simulationPaused() {
         runOnEdt(() ->
-            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.PAUSE)
+            ((SimulationPanel) this.currentPanel).updateControls(SimulationEvents.PAUSE)
         );
     }
 
     @Override
     public void simulationSingleStep() {
         runOnEdt(() ->
-            ((SimulationPanel)this.currentPanel).updateControls(SimulationEvents.STEP)
+            ((SimulationPanel) this.currentPanel).updateControls(SimulationEvents.STEP)
         );
     }
 

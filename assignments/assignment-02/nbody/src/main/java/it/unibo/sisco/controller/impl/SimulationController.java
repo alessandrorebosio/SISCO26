@@ -13,11 +13,12 @@ import it.unibo.sisco.model.impl.simulation.ThreadNBodySimulation;
 import it.unibo.sisco.view.api.SimulationView;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+
+import com.google.common.base.Preconditions;
 
 /**
  * Default implementation of {@link Controller}: executes the steps of the
@@ -113,15 +114,21 @@ public final class SimulationController implements Controller {
                 this.state = ControllerState.CONFIGURED;
                 break;
             case START:
-                if (this.view != null) this.view.simulationStarted();
+                if (this.view != null) {
+                    this.view.simulationStarted();
+                }
                 this.state = ControllerState.RUNNING;
                 break;
             case PAUSE:
-                if (this.view != null) this.view.simulationPaused();
+                if (this.view != null) {
+                    this.view.simulationPaused();
+                }
                 this.state = ControllerState.PAUSED;
                 break;
             case STEP:
-                if (this.view != null) this.view.simulationSingleStep();
+                if (this.view != null) {
+                    this.view.simulationSingleStep();
+                }
                 this.state = ControllerState.STEP;
                 break;
         }
@@ -151,34 +158,38 @@ public final class SimulationController implements Controller {
 
     @Override
     public void attachView(final SimulationView newView) {
-        if (this.view != null) {
-            throw new IllegalStateException("View already attached.");
-        }
+        Preconditions.checkState(this.view == null, "View already attached.");
         this.view = newView;
     }
 
     @Override
     public void handleEvent(final SimulationEvents event, final Optional<?> data) {
-        Objects.requireNonNull(event);
-        Objects.requireNonNull(data);
+        Preconditions.checkNotNull(event);
+        Preconditions.checkNotNull(data);
+
         synchronized (this.stateLock) {
-            if (this.state == ControllerState.FINISHED) {
-                throw new IllegalStateException("The configured number of steps has been reached.");
-            }
+            Preconditions.checkState(
+                this.state != ControllerState.FINISHED,
+                "The configured number of steps has been reached."
+            );
             // Check if the incoming event is in the allowed ones
-            if (!this.nextReceivableEvents.contains(event)) {
-                throw new IllegalStateException("Invalid event received: " + event);
-            }
+            Preconditions.checkState(
+                this.nextReceivableEvents.contains(event),
+                "Invalid event received: " + event
+            );
+
             // Handle the payload
             if (event == SimulationEvents.SET_CONFIGURATION) {
-                if (data.isEmpty() || !(data.get() instanceof Configuration configuration)) {
-                    throw new IllegalArgumentException("SET_CONFIGURATION requires a Configuration payload.");
-                }
-                this.config = configuration;
+                Preconditions.checkArgument(
+                    data.isPresent() && data.get() instanceof Configuration,
+                    "SET_CONFIGURATION requires a Configuration payload."
+                );
+                this.config = (Configuration) data.get();
             } else {
-                if (data.isPresent()) {
-                    throw new IllegalArgumentException("Event '" + event + "' must have no payload.");
-                }
+                Preconditions.checkArgument(
+                    data.isEmpty(),
+                    "Event '" + event + "' must have no payload."
+                );
             }
             this.eventQueue.add(event);
             this.nextReceivableEvents = event.getNextPossibleEvents();

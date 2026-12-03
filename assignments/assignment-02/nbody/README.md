@@ -43,6 +43,31 @@ Run the simulation with the GUI (UP/DOWN arrows to zoom):
 ./gradlew run
 ```
 
+The simulator, the number of bodies and the number of steps can also be given
+as options inside `--args`, skipping the initial form. Every option is optional:
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--simulator=<name>` | `sequential`, `thread` or `executors` | `sequential` |
+| `--threads=<n>` | Threads of the `thread` and `executors` simulators | available processors + 1 |
+| `--body=<n>` | Number of bodies | `5000` |
+| `--step=<n>` | Number of steps | `100` |
+| `--cli` | Run on the console, without the GUI | GUI |
+
+```bash
+./gradlew run --args="--body=500"
+./gradlew run --args="--simulator=thread --threads=8 --body=5000 --step=100"
+./gradlew run --args="--simulator=executors --threads=8 --body=5000 --step=100 --cli"
+```
+
+The same options can be given to the runnable jar, which also contains the
+dependencies:
+
+```bash
+./gradlew jar
+java -jar build/libs/nbody-1.0.0.jar --simulator=executors --threads=8 --body=5000 --step=100 --cli
+```
+
 ## Build and checks
 
 Build the project, run the tests and all the checks:

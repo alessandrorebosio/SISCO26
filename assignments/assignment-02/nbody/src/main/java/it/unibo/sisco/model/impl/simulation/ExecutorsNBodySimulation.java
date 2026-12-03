@@ -38,6 +38,7 @@ public final class ExecutorsNBodySimulation extends AbstractNBodySimulation {
     public ExecutorsNBodySimulation(final List<Body> bodies, final double dt, final int numThreads) {
         super(bodies, dt);
         Preconditions.checkArgument(numThreads > 0);
+
         this.pool = Executors.newFixedThreadPool(
             numThreads,
             Thread.ofPlatform()

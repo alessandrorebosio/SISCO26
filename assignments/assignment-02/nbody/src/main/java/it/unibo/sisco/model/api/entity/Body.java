@@ -84,7 +84,7 @@ public interface Body {
      * @param bodies the bodies that exert the force
      * @return the total force on this body
      */
-    Vector2D computeTotalGForceBy(List<? extends Body> bodies);
+    Vector2D computeTotalGForceBy(List<Body> bodies);
 
     /**
      * Updates the velocity, given the instant acceleration:

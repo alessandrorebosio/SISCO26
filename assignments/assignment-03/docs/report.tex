@@ -37,6 +37,16 @@
   columns=fullflexible, keepspaces=true,
   showstringspaces=false
 }
+\lstdefinestyle{terminal}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{gray!6},
+  frame=leftline, framerule=2pt, rulecolor=\color{green!40!black},
+  xleftmargin=8pt, framexleftmargin=6pt,
+  aboveskip=10pt, belowskip=10pt,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  moredelim=[il][\color{gray!60!black}]{@@},
+  literate={\$}{{\textcolor{green!40!black}{\textbf{\$}}}}1 {~}{{\textasciitilde}}1
+}
 
 % ====================================================
 %

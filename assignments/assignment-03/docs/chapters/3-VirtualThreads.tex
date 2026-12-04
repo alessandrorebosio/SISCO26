@@ -1,4 +1,5 @@
 \chapter{Versione con Virtual Threads}
+\label{chap:virtual}
 
 % ======================================================
 %
@@ -6,6 +7,15 @@
 %
 % ======================================================
 \section{Strategia adottata}
+\label{sec:virtual_strategia}
+Come evidenziato in fase di analisi (vedi \cref{sec:aspetti_concorrenza}), il lavoro da svolgere è quasi interamente di I/O, e il punto centrale è sovrapporre le attese dei diversi file.
+I virtual thread si prestano bene a questo scopo: sono gestiti dalla JVM e, quando uno di essi si blocca in attesa del disco, il thread di sistema che lo esegue (\emph{carrier}) passa a un altro.
+Un thread in attesa non spreca quindi risorse, ed è possibile avviarne uno per ogni file, mantenendo il codice sincrono e bloccante. La versione è organizzata come segue:
+\begin{enumerate}
+  \item \textbf{Chiamata asincrona}: la visita dell'albero viene eseguita in un virtual thread separato, e \texttt{getPdfInventory} restituisce subito un \texttt{CompletableFuture} al chiamante;
+  \item \textbf{Un thread per file}: per ogni PDF trovato viene avviato un virtual thread, che ne conta le pagine con PDFBox;
+  \item \textbf{Limite di file aperti}: un semaforo limita il numero di letture contemporanee, poiché a essere costosi non sono i thread ma i file aperti, che occupano descrittori e memoria.
+\end{enumerate}
 
 % ======================================================
 %
@@ -13,6 +23,31 @@
 %
 % ======================================================
 \section{Struttura della libreria}
+La libreria è suddivisa in due package, riportati in \cref{fig:virtual_struttura}:
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.8cm,
+        inner xsep=6pt, font=\ttfamily\small},
+      pkg/.style={draw, dashed, rounded corners=4pt, inner sep=10pt},
+      gen/.style={-{Triangle[open, length=7pt, width=7pt]}, dashed},
+      use/.style={-{Stealth}, thick}]
+    \node[box] (scanner) {\shortstack{\textit{\small interfaccia}\\PdfScanner}};
+    \node[box, right=1.2cm of scanner] (inv) {\shortstack{\textit{\small record}\\PdfInventory}};
+    \node[box, right=1.2cm of inv] (file) {\shortstack{\textit{\small record}\\PdfFile}};
+    \node[box, below=1.6cm of scanner] (impl) {VirtualThreadsPdfScanner};
+    \node[box, right=0.8cm of impl] (counter) {\shortstack{\textit{\small interfaccia}\\PageCounter}};
+    \node[pkg, fit=(scanner)(inv)(file), label={[font=\ttfamily\small]above:lib.api}] {};
+    \node[pkg, fit=(impl)(counter), label={[font=\ttfamily\small]below:lib.core}] {};
+    \draw[gen] (impl) -- (scanner);
+    \draw[use] (impl) -- (counter);
+    \draw[use] (scanner) -- node[above, font=\small] {crea} (inv);
+    \draw[use] (inv) -- node[above, font=\small] {0..*} (file);
+  \end{tikzpicture}
+  \caption{Struttura della libreria nella versione con virtual thread.}
+  \label{fig:virtual_struttura}
+\end{figure}
 
 % ======================================================
 %
@@ -20,6 +55,54 @@
 %
 % ======================================================
 \section{Comportamento}
+Il thread di scansione visita l'albero con \texttt{Files.find} e avvia un thread di lettura per ogni PDF, tramite un \texttt{newVirtualThreadPerTaskExecutor}.
+Ogni thread di lettura acquisisce un permesso dal semaforo, conta le pagine e lo rilascia; se i permessi sono esauriti, attende (\cref{fig:virtual_comportamento}).
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[x=1cm, y=0.75cm,
+      work/.style={fill=blue!25, draw=blue!60!black},
+      readbar/.style={fill=orange!35, draw=orange!70!black},
+      done/.style={fill=green!25, draw=green!50!black},
+      wait/.style={densely dotted, thick, gray},
+      spawn/.style={-{Stealth}, gray}]
+    % thread labels
+    \foreach \y/\name in {0/main, -1/scansione, -2/lettura 1, -3/lettura 2, -4/lettura 3, -5/lettura 4}
+      \node[anchor=east, font=\small] at (-0.2, \y) {\name};
+    % main: call, wait on join, print
+    \draw[work] (0, -0.2) rectangle (0.6, 0.2);
+    \draw[wait] (0.6, 0) -- (9.4, 0);
+    \draw[done] (9.4, -0.2) rectangle (10.8, 0.2);
+    \draw[spawn] (0.6, -0.2) -- (0.8, -0.8);
+    % scan: find, wait for the executor to close, collect
+    \draw[work] (0.8, -1.2) rectangle (2.4, -0.8);
+    \draw[wait] (2.4, -1) -- (8.4, -1);
+    \draw[done] (8.4, -1.2) rectangle (9.2, -0.8);
+    \draw[spawn] (9.2, -0.8) -- (9.4, -0.2);
+    % readers: start, wait for a permit, read
+    \foreach \y/\s/\a/\e in {-2/1.0/1.0/4.6, -3/1.4/1.4/3.6, -4/1.8/3.6/6.6, -5/2.2/4.6/8.4} {
+      \draw[spawn] (\s, -1.2) -- (\s, \y+0.2);
+      \draw[wait] (\s, \y) -- (\a, \y);
+      \draw[readbar] (\a, \y-0.2) rectangle (\e, \y+0.2);
+    }
+    % closing the executor
+    \draw[dashed, thick] (8.4, 0.7) node[above, font=\ttfamily\small] {close()} -- (8.4, -5.5);
+    % legend
+    \begin{scope}[shift={(0.1, -6.4)}, font=\small]
+      \draw[work] (0, -0.15) rectangle (0.5, 0.15); \node[anchor=west] at (0.6, 0) {visita};
+      \draw[readbar] (2.1, -0.15) rectangle (2.6, 0.15); \node[anchor=west] at (2.7, 0) {lettura PDF};
+      \draw[done] (5.4, -0.15) rectangle (5.9, 0.15); \node[anchor=west] at (6.0, 0) {risultato};
+      \draw[wait] (8.0, 0) -- (8.5, 0); \node[anchor=west] at (8.6, 0) {attesa};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Scansione di quattro PDF con al massimo due file aperti contemporaneamente: le letture 3 e 4 attendono un permesso del semaforo.}
+  \label{fig:virtual_comportamento}
+\end{figure}
+
+Per sapere quando l'inventario è completo si sfrutta la chiusura dell'executor, che attende la terminazione di tutte le letture avviate.
+A quel punto i risultati sono già disponibili e vengono raccolti nell'inventario, con cui si completa il future.
+
+Un file che non è un PDF valido viene escluso dall'inventario, mentre se non è possibile leggere una directory il future viene completato con un'eccezione.
 
 % ======================================================
 %
@@ -27,3 +110,60 @@
 %
 % ======================================================
 \section{Programma di esempio}
+Il programma di esempio mostra l'utilizzo della libreria e riceve come argomenti la directory da visitare e, facoltativamente, il numero massimo di file aperti contemporaneamente, pari a 64 se non specificato:
+\begin{lstlisting}[style=terminal]
+$ java -jar virtualthread-1.0.0.jar [directory] [maxOpenFiles]
+\end{lstlisting}
+Dopo aver invocato \texttt{getPdfInventory}, il programma attende l'inventario con \texttt{join()}, nello stile bloccante dei virtual thread, e stampa una riga per ogni file con il numero di pagine, il nome e la posizione.
+L'attesa è inoltre necessaria, poiché i virtual thread sono thread \emph{daemon}: senza di essa, la JVM terminerebbe prima che l'inventario sia pronto.
+
+Ad esempio, eseguito sulla cartella degli assignment del corso, il programma produce:
+\begin{lstlisting}[style=terminal]
+$ java -jar virtualthread-1.0.0.jar .
+@@12   report.pdf   ./assignment-01/docs/out
+@@10   report.pdf   ./assignment-03/docs/out
+@@13   report.pdf   ./assignment-02/docs/out
+\end{lstlisting}
+
+% ======================================================
+% 3.4.1 - VERIFICATION
+% ======================================================
+\newpage
+\subsection{Verifica con Java Flight Recorder}
+Per verificare che ogni PDF venga letto in un virtual thread dedicato, il programma è stato eseguito con \emph{Java Flight Recorder} (JFR), lo strumento di profilazione integrato nella JVM, secondo lo schema riportato in \cref{fig:virtual_jfr}.
+
+Durante l'esecuzione JFR salva gli eventi della JVM nel file \texttt{rec.jfr}; tra questi, l'evento \texttt{jdk.VirtualThreadStart} viene generato alla creazione di ogni virtual thread, ma è disattivato di default e va quindi abilitato esplicitamente.
+Al termine, il comando \texttt{jfr summary} legge il file e riporta quante volte si è verificato ciascun evento:
+\begin{lstlisting}[style=terminal, basicstyle=\ttfamily\fontsize{8.6}{10.5}\selectfont]
+$ java -XX:StartFlightRecording:jdk.VirtualThreadStart#enabled=true,filename=rec.jfr\
+       -jar build/libs/virtualthread-1.0.0.jar ~/Documents
+$ jfr summary rec.jfr | grep VirtualThreadStart
+@@ jdk.VirtualThreadStart        98        1198
+\end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=1.1cm,
+        minimum width=2.6cm, align=center, font=\small},
+      res/.style={box, fill=green!20, draw=green!50!black},
+      part/.style={draw, rounded corners=2pt, minimum height=0.7cm, align=center, font=\small},
+      flow/.style={-{Stealth}, thick}]
+    \node[box] (run) {programma\\con JFR attivo};
+    \node[box, right=0.9cm of run] (file) {\texttt{rec.jfr}\\eventi registrati};
+    \node[box, right=0.9cm of file] (sum) {\texttt{jfr summary}};
+    \node[res, right=0.9cm of sum] (total) {98 eventi\\\texttt{VirtualThreadStart}};
+    \draw[flow] (run) -- (file);
+    \draw[flow] (file) -- (sum);
+    \draw[flow] (sum) -- (total);
+    \node[part, fill=orange!30, draw=orange!70!black, below=1.0cm of total.south east, anchor=north east] (reads) {97 thread di lettura\\(uno per PDF)};
+    \node[part, fill=blue!20, draw=blue!60!black, left=0.5cm of reads] (scan) {1 thread\\di scansione};
+    \draw[thick, gray] (total.south) -- (scan.north);
+    \draw[thick, gray] (total.south) -- (reads.north);
+  \end{tikzpicture}
+  \caption{Verifica con JFR: i 98 virtual thread creati corrispondono a uno per ogni PDF, più quello di scansione.}
+  \label{fig:virtual_jfr}
+\end{figure}
+
+Sulla directory analizzata il programma ha trovato 97 PDF, e JFR ha registrato la creazione di 98 virtual thread: uno per ogni file, più il thread di scansione avviato da \texttt{getPdfInventory}.
+Il risultato coincide quindi con quanto previsto dalla strategia descritta in \cref{sec:virtual_strategia}.

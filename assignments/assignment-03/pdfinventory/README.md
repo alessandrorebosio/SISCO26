@@ -8,7 +8,7 @@ each version of the inventory is a subproject in its own folder under `src/`, wi
 | Version | Subproject | Main class |
 |---|---|---|
 | Event loops (Vert.x) | `src/eventloop/` | `it.unibo.sisco.Main` |
-| Virtual threads | `src/virtual/` | `it.unibo.sisco.Main` |
+| Virtual threads | `src/virtualthread/` | `it.unibo.sisco.Main` |
 | Reactive (RxJava) | `src/reactive/` | `it.unibo.sisco.Main` |
 
 ## Dependencies
@@ -53,7 +53,7 @@ pdfinventory/
     ├── eventloop/
     │   ├── build.gradle.kts    # Main class and dependencies of this version
     │   └── main/java/it/unibo/sisco/
-    ├── virtual/
+    ├── virtualthread/
     │   ├── build.gradle.kts
     │   └── main/java/it/unibo/sisco/
     └── reactive/
@@ -83,7 +83,7 @@ Every version is started with the `run` task of its subproject:
 ```
 
 ```bash
-./gradlew :virtual:run
+./gradlew :virtualthread:run
 ```
 
 ```bash
@@ -91,17 +91,17 @@ Every version is started with the `run` task of its subproject:
 ```
 
 Options for the program go inside `--args`, for example
-`./gradlew :virtual:run --args="..."`.
+`./gradlew :virtualthread:run --args="..."`.
 
 Each version can also be run from its runnable jar, which contains the
 dependencies of that version:
 
 ```bash
-./gradlew :virtual:jar
+./gradlew :virtualthread:jar
 ```
 
 ```bash
-java -jar src/virtual/build/libs/virtual-1.0.0.jar
+java -jar src/virtualthread/build/libs/virtualthread-1.0.0.jar
 ```
 
 ## Build and checks
@@ -154,7 +154,7 @@ Checkstyle, PMD and SpotBugs also have a `…Test` variant
 
 Errors are printed in the terminal with file and line. Full HTML reports are
 written to the `build/` folder of each subproject, for example
-`src/virtual/build/`:
+`src/virtualthread/build/`:
 
 | Report | Path |
 |---|---|
@@ -168,7 +168,7 @@ written to the `build/` folder of each subproject, for example
 On macOS a report can be opened from the terminal, for example:
 
 ```bash
-open src/virtual/build/reports/spotbugs/main.html
+open src/virtualthread/build/reports/spotbugs/main.html
 ```
 
 ## Static analysis rules

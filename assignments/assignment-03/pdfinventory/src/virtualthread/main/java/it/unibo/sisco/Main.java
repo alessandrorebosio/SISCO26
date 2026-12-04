@@ -13,12 +13,12 @@ import it.unibo.sisco.lib.core.VirtualThreadsPdfScanner;
  * Example of use of the virtual-threads version of the inventory.
  *
  * <p>
- * Usage: {@code virtual [directory] [maxOpenFiles]}.
+ * Usage: {@code virtualthread [directory] [maxOpenFiles]}.
  */
 @SuppressWarnings("PMD.SystemPrintln") // a command-line example: its output is the inventory
 public final class Main {
 
-    private static final String USAGE = "usage: virtual [directory] [maxOpenFiles]";
+    private static final String USAGE = "usage: virtualthread [directory] [maxOpenFiles]";
     private static final int DEFAULT_MAX_OPEN_FILES = 64;
 
     private Main() {

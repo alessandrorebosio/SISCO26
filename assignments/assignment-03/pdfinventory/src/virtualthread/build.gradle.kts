@@ -1,7 +1,7 @@
 // Version of the inventory based on virtual threads (part of Java 21, no extra library).
 // Plugins and shared settings come from the root build.gradle.kts.
 
-// `./gradlew :virtual:run` starts this version; options go in --args.
+// `./gradlew :virtualthread:run` starts this version; options go in --args.
 configure<JavaApplication> {
     mainClass = "it.unibo.sisco.Main"
 }

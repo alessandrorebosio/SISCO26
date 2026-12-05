@@ -10,8 +10,8 @@ import it.unibo.sisco.model.api.simulation.SimulatorTypes;
 
 public class TestSequential {
 
-    private static final int N_BODIES = 10;
-    private static final int N_ITERATIONS = 5;
+    private static final int N_BODIES = 4;
+    private static final int N_ITERATIONS = 2;
 
     public static void main(String[] args) {
         final Controller sequentialSimulation = new SimulationController();

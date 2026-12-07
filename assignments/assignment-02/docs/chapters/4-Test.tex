@@ -1,0 +1,218 @@
+\chapter{Test e verifica}
+
+% ======================================================
+%
+% 4.1 - PERFORMANCE TEST
+%
+% ======================================================
+\section{Test di performance}
+
+% ======================================================
+% 4.1.1 - METHODOLOGY
+% ======================================================
+\subsection{Ambiente e metodologia}
+I test sono stati eseguiti su un Apple M2 con 8 core, 4 ad alte prestazioni (\emph{performance core}) e 4 a basso consumo (\emph{efficiency core}), con Java 21.
+
+Ogni misura comprende $M = 100$ passi, senza GUI, partendo dagli stessi corpi iniziali.
+
+Come indice di prestazione si usa lo \emph{speedup}, ovvero il rapporto tra il tempo sequenziale e quello concorrente:
+\[
+  S = \frac{T_{seq}}{T_{par}}
+\]
+
+% ======================================================
+% 4.1.2 - SEQUENTIAL COMPARISON
+% ======================================================
+\subsection{Confronto con la versione sequenziale}
+In \cref{tab:confronto} sono riportati i tempi al variare del numero di corpi $N$, con 8 thread.
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{rrrrrr}
+    \toprule
+    $N$ & Sequenziale & Thread & Executor & $S$ thread & $S$ executor \\
+    \midrule
+    500    & 37 ms    & 23 ms    & 33 ms    & 1,61 & 1,11 \\
+    1\,000 & 176 ms   & 60 ms    & 95 ms    & 2,91 & 1,85 \\
+    2\,000 & 641 ms   & 240 ms   & 261 ms   & 2,67 & 2,45 \\
+    5\,000 & 3\,997 ms & 1\,231 ms & 1\,185 ms & 3,25 & 3,37 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Tempo di 100 passi al variare del numero di corpi, con 8 thread.}
+  \label{tab:confronto}
+\end{table}
+
+Entrambe le versioni concorrenti sono più veloci di quella sequenziale, e il vantaggio cresce con $N$: il calcolo cresce come $N^2$, mentre il costo della sincronizzazione resta costante.
+Con pochi corpi l'Executor è più lento, perché i suoi $2N$ task per passo svolgono poco lavoro ciascuno; con $N = 5\,000$ le due versioni si equivalgono.
+
+% ======================================================
+% 4.1.3 - SCALABILITY
+% ======================================================
+\subsection{Scalabilità rispetto al numero di core}
+Con $N = 5\,000$ corpi e da 1 a 8 thread si ottengono i tempi di \cref{tab:scalabilita} e lo speedup di \cref{fig:speedup} ($T_{seq} = 3\,997$ ms).
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{rrrrr}
+    \toprule
+    N. thread & Thread & Executor & $S$ thread & $S$ executor \\
+    \midrule
+    1 & 4\,039 ms & 4\,773 ms & 0,99 & 0,84 \\
+    2 & 2\,239 ms & 2\,693 ms & 1,78 & 1,48 \\
+    3 & 1\,714 ms & 1\,903 ms & 2,33 & 2,10 \\
+    4 & 1\,593 ms & 1\,681 ms & 2,51 & 2,38 \\
+    5 & 1\,578 ms & 1\,536 ms & 2,53 & 2,60 \\
+    6 & 1\,461 ms & 1\,462 ms & 2,74 & 2,73 \\
+    7 & 1\,294 ms & 1\,500 ms & 3,09 & 2,67 \\
+    8 & 1\,393 ms & 1\,367 ms & 2,87 & 2,92 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Tempo di 100 passi con $N = 5\,000$ corpi, al variare del numero di thread.}
+  \label{tab:scalabilita}
+\end{table}
+
+\begin{figure}[tb]
+  \centering
+  \begin{tikzpicture}[x=1.3cm, y=1.1cm]
+    % grid and axes
+    \foreach \y in {1,2,3,4}
+      \draw[gray!25] (0.6, \y) -- (8.4, \y);
+    \draw[->] (0.6, 0) -- (8.6, 0);
+    \node[font=\small] at (4.6, -0.7) {numero di thread};
+    \draw[->] (0.6, 0) -- (0.6, 4.4) node[above, font=\small] {speedup};
+    \foreach \x in {1,...,8}
+      \draw (\x, 0) -- (\x, -0.08) node[below, font=\small] {\x};
+    \foreach \y in {0,...,4}
+      \draw (0.6, \y) -- (0.52, \y) node[left, font=\small] {\y};
+    % ideal speedup
+    \draw[dashed, gray] (1, 1) -- (4.4, 4.4);
+    \node[gray, font=\small, anchor=west] at (4.4, 4.3) {ideale};
+    % thread version
+    \draw[thick, blue!70!black] plot[mark=*, mark size=1.5pt] coordinates
+      {(1,0.99) (2,1.78) (3,2.33) (4,2.51) (5,2.53) (6,2.74) (7,3.09) (8,2.87)};
+    % executor version
+    \draw[thick, orange!80!black] plot[mark=*, mark size=1.5pt] coordinates
+      {(1,0.84) (2,1.48) (3,2.10) (4,2.38) (5,2.60) (6,2.73) (7,2.67) (8,2.92)};
+    % separation between performance and efficiency cores
+    \draw[dotted, thick] (4.5, 0) -- (4.5, 4.2);
+    \node[font=\small] at (2.6, 0.35) {performance core};
+    \node[font=\small] at (6.5, 0.35) {efficiency core};
+    % legend
+    \begin{scope}[shift={(6.0, 1.6)}, font=\small]
+      \draw[thick, blue!70!black] (0, 0) -- (0.4, 0); \fill[blue!70!black] (0.2, 0) circle (1.5pt);
+      \node[anchor=west] at (0.5, 0) {thread};
+      \draw[thick, orange!80!black] (0, -0.4) -- (0.4, -0.4); \fill[orange!80!black] (0.2, -0.4) circle (1.5pt);
+      \node[anchor=west] at (0.5, -0.4) {executor};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Speedup rispetto alla versione sequenziale, con $N = 5\,000$ corpi.}
+  \label{fig:speedup}
+\end{figure}
+
+Con un thread la versione multithread eguaglia quella sequenziale, quindi la barriera costa poco, mentre l'Executor è più lento del 16\% per la gestione dei task.
+Lo speedup cresce rapidamente fino a 4 thread, poi molto più lentamente, fino a circa 3 con 8 thread.
+
+% ======================================================
+% 4.1.4 - DISCUSSION
+% ======================================================
+\subsection{Discussione dei risultati}
+Entrambe le versioni concorrenti migliorano le prestazioni, con uno speedup massimo di circa $3{,}3$ su 8 core.
+Lo speedup resta lontano da quello ideale perché solo 4 core sono ad alte prestazioni: oltre il quarto, i thread finiscono sui core più lenti e, a ogni barriera, tutti attendono il più lento.
+L'Executor ne risente meno, perché assegna i task dinamicamente e i core più veloci ne eseguono di più.
+Con 6--8 thread le misure variano di più, a causa dello scheduling del sistema operativo.
+
+% ======================================================
+%
+% 4.2 - JAVA PATHFINDER
+%
+% ======================================================
+\section{Verifica con Java Pathfinder}
+
+% ======================================================
+% 4.2.1 - SIMPLIFIED VERSION
+% ======================================================
+\subsection{Versione semplificata del programma}
+Poiché Java Pathfinder deve essere eseguito con Java 11 si è reso necessario riadattare il progetto: la versione testata è riportata nella cartella \texttt{nbody-jpf}.
+
+\needspace{2\baselineskip}
+Le modifiche principali riguardano:
+\begin{itemize}
+  \item Rimozione implementazioni della GUI: JPF testa solo il controller e il modello, ovvero l'oggetto dell'assignment;
+  \item Sostituzione dei Java Record con classi normali e switch funzionali con switch classici;
+  \item Rimozione del calcolo del tempo di esecuzione con \texttt{System.nanoTime()}: per JPF i diversi tempi estratti da \texttt{nanoTime} sono diverse situazioni da testare, portando a non terminare mai la verifica.
+\end{itemize}
+
+% ======================================================
+% 4.2.2 - CONFIGURATION
+% ======================================================
+\subsection{Configurazione di JPF}
+Per l'avvio di JPF sulle classi di test è stato utilizzato Gradle, così da scaricare anche la versione corretta di Java.
+È stato scelto come listener \texttt{gov.nasa.jpf.listener.\allowbreak{}PreciseRaceDetector} in modo da avere la massima precisione sulle eventuali race condition.
+
+Per eseguire JPF sono state create due classi main in Java: una per la versione con thread di sistema (richiesta dall'assignment) e una per la versione sequenziale (per effettuare confronti). È stata quindi esclusa la versione che usa il Java Executor Framework.
+Ogni main istanzia un controller, passando la configurazione da utilizzare e innescando infine l'evento di inizio simulazione.
+Entrambi i test utilizzano 4 corpi e 2 iterazioni; inoltre per la versione concorrente sono utilizzati 2 thread.
+Una configurazione più grande avrebbe fatto esplodere gli stati raggiungibili dal sistema aumentando il tempo richiesto per la verifica senza però portare altro valore aggiunto.
+
+% ======================================================
+% 4.2.3 - VERIFICATION RESULTS
+% ======================================================
+\subsection{Esito della verifica}
+La verifica eseguita su entrambe le versioni, il cui output è riportato nell'Output~\ref{lst:jpf-seq} per il simulatore sequenziale e nell'Output~\ref{lst:jpf-thr} per quello con thread, non riporta errori, escludendo deadlock e race condition per la configurazione considerata.
+
+È inoltre possibile fare alcune considerazioni confrontando l'output delle due versioni:
+\begin{itemize}
+  \item Numero degli stati: il sequenziale, essendo deterministico, ha 1 solo stato analizzato, mentre la versione con thread ne esplora circa 110 mila, raggiungendo 558 stati terminali;
+  \item Profondità albero di ricerca: avendo moltissime scelte possibili per la versione con thread, la profondità massima del suo albero è 311 nodi, mentre quella sequenziale, avendo solo 1 stato, è solamente 1;
+  \item Signal, lock e sharedRef: si nota che i branch effettuati a partire da operazioni di signal, lock e oggetti condivisi sono in numero elevato nella versione concorrente (rispettivamente 2162, 3335 e 89733), mentre praticamente nulli nella versione sequenziale (rispettivamente 0, 1 e 0);
+  \item Tempo e risorse: la verifica sequenziale termina in meno di un secondo, mentre quella concorrente richiede 42 secondi e circa 5,8 milioni di istruzioni, a conferma dell'esplosione dello spazio degli stati dovuta alla concorrenza.
+\end{itemize}
+
+\needspace{20\baselineskip}
+\begin{lstlisting}[style=jpf, caption={Output di JPF per \texttt{TestSequential}}, label={lst:jpf-seq}]
+JavaPathfinder core system v8.0 (rev c517709377c52fc91f04544fa8e3c2eaed9b3341) - (C) 2005-2014 United States Government. All rights reserved.
+====================================================== system under test
+it.unibo.sisco.TestSequential.main()
+
+====================================================== search started: 07/12/26, 17:36
+[WARNING] orphan NativePeer method: jdk.internal.reflect.Reflection.getCallerClass(I)Ljava/lang/Class;
+
+====================================================== results
+no errors detected
+
+====================================================== statistics
+elapsed time:       00:00:00
+states:             new=1,visited=0,backtracked=1,end=1
+search:             maxDepth=1,constraints=0
+choice generators:  thread=1 (signal=0,lock=1,sharedRef=0,threadApi=0,reschedule=0), data=0
+heap:               new=1492,released=159,maxLive=0,gcCycles=1
+instructions:       27278
+max memory:         254MB
+loaded code:        classes=210,methods=4301
+
+====================================================== search finished: 07/12/26, 17:36
+\end{lstlisting}
+
+\begin{lstlisting}[style=jpf, caption={Output di JPF per \texttt{TestThreads}}, label={lst:jpf-thr}]
+JavaPathfinder core system v8.0 (rev c517709377c52fc91f04544fa8e3c2eaed9b3341) - (C) 2005-2014 United States Government. All rights reserved.
+====================================================== system under test
+it.unibo.sisco.TestThreads.main()
+
+====================================================== search started: 07/12/26, 17:36
+[WARNING] orphan NativePeer method: jdk.internal.reflect.Reflection.getCallerClass(I)Ljava/lang/Class;
+
+====================================================== results
+no errors detected
+
+====================================================== statistics
+elapsed time:       00:00:42
+states:             new=109954,visited=198825,backtracked=308779,end=558
+search:             maxDepth=311,constraints=0
+choice generators:  thread=109425 (signal=2162,lock=3335,sharedRef=89733,threadApi=2,reschedule=14193), data=0
+heap:               new=47407,released=54456,maxLive=1456,gcCycles=280374
+instructions:       5781867
+max memory:         305MB
+loaded code:        classes=222,methods=4425
+
+====================================================== search finished: 07/12/26, 17:37
+\end{lstlisting}

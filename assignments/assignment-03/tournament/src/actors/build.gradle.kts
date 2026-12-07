@@ -7,6 +7,8 @@ configure<JavaApplication> {
 }
 
 dependencies {
+    // Argument checks (Preconditions)
+    "implementation"("com.google.guava:guava:33.8.0-jre")
     // Actors (typed API)
     "implementation"("org.apache.pekko:pekko-actor-typed_3:2.0.0")
 }

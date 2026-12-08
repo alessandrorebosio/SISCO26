@@ -103,9 +103,7 @@ Per ogni sottocartella individuata viene innestata una nuova catena asincrona di
 \end{figure}
 I thread worker elaborano i PDF in parallelo e, al termine di ciascuna lettura, accodano un evento di completamento nella coda FIFO dell'event-loop.
 L'operatore \texttt{Future.all} raccoglie in modo non bloccante i risultati di tutti i rami della ricorsione e, al completamento dell'ultimo \texttt{Future}, assembla l'oggetto \texttt{PdfInventory} finale.
-In caso di errore durante la lettura di una directory o di un file PDF, l'eccezione viene propagata lungo la catena dei \texttt{Future} fino al gestore \texttt{onFailure} del chiamante.
-
-% ======================================================
+In caso di file PDF danneggiato o illeggibile, il fallimento viene intercettato localmente tramite l'operatore \texttt{recover}, restituendo una lista vuota ed escludendo il file senza compromettere il resto dell'inventario.
 %
 % 2.4 - EXAMPLE PROGRAM
 %

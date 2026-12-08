@@ -1,4 +1,4 @@
-# Ingore LaTeX file
+# Ignore LaTeX file
 *.toc
 *.synctex.gz
 *.synctex.blg
@@ -10,3 +10,6 @@
 *.fls
 *.bbl
 *.pdf
+
+# Include resource files
+!/resources/**

@@ -1,0 +1,3 @@
+classpath = ${config_path}/build/classes/java/main
+sourcepath = ${config_path}/src/main/java
+listener = gov.nasa.jpf.listener.PreciseRaceDetector

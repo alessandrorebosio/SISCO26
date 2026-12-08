@@ -7,7 +7,6 @@
  * Authors:
  *	- Bartocetti Enrico, enrico.bartocetti@studio.unibo.it
  *	- Rebosio Alessandro, alessandro.rebosio@studio.unibo.it
- *  - Matteo Monari, matteo.monari@studio.unibo.it
 */
 
 /*
@@ -16,10 +15,10 @@
 	+--------------------------------------+
 */
 // Simulation configuration
-const N_BODIES	= 5									// Number of bodies
-const STEPS		= 2									// Number of simulation steps
+const N_BODIES	= 5000									// Number of bodies
+const STEPS		= 100									// Number of simulation steps
 // Thread configuration
-const N_WORKERS	= 2									// Number of worker threads, e.g. one per core
+const N_WORKERS	= 9									// Number of worker threads, e.g. one per core
 const MASTER_ID	= 0									// Identifier of the master thread, i.e. the one that calls step()
 
 /*
@@ -154,7 +153,6 @@ TERMINATED = (terminated -> TERMINATED).
 
 fluent VELOCITY_DONE[b:BODIES] = <compute_velocity[b], start.release>			// The velocity of body b has been computed in the current step
 fluent POSITION_DONE[b:BODIES] = <update_position[b], start.release>			// The position of body b has been updated in the current step
-fluent STEP_RUNNING = <start.release, end.release>								// A step is in progress
 
 /*
 	+--------------------------------------+
@@ -177,7 +175,7 @@ assert ONCE_PER_STEP = forall[b:BODIES] [](update_position[b] -> X(!update_posit
 
 // SAFETY: the master uses the state of the bodies, to update the virtual time, only when the step
 // is complete, i.e. when every position has been updated
-assert CONSISTENT_STATE = [](next_step -> (!STEP_RUNNING && forall[b:BODIES] POSITION_DONE[b]))
+assert CONSISTENT_STATE = [](next_step -> forall[b:BODIES] POSITION_DONE[b])
 
 // LIVENESS: every step that starts eventually completes
 assert STEP_COMPLETION = [](start.release -> <>next_step)

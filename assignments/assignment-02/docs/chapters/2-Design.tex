@@ -6,72 +6,124 @@
 %
 % ======================================================
 \section{Architettura generale}
-Il progetto segue il pattern \emph{Model-View-Controller}, con un package per ogni parte:
-La logica fisica è scritta una sola volta, in \texttt{AbstractNBodySimulation}, una classe astratta che offre i metodi \texttt{updateVelocity(b)} e \texttt{updatePosition(b)} sul singolo corpo.
-Le sottoclassi decidono solo \emph{come} eseguire le due fasi su tutti i corpi, in sequenza, con dei thread oppure con un executor: è il pattern \emph{Template Method}, mostrato in \cref{fig:gerarchia}.
-In questo modo le versioni concorrenti si occupano solo di dividere il lavoro e di sincronizzarsi, e il controller può usarle tutte allo stesso modo.
+Il progetto adotta il pattern \emph{Model-View-Controller} (illustrato in \cref{fig:uml_mvc}):
+la logica fisica del modello è astratta nell'interfaccia \texttt{NBodySimulation}, utilizzata dal controller per eseguire la simulazione e mostrarne i risultati tramite interfaccia.
+Questo ci permette di poter mostrare le varie implementazioni di calcolo richieste sia su interfaccia grafica che a riga di comando.
 
-\begin{figure}[H]
-  \centering
-  \begin{tikzpicture}[
-      box/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.8cm,
-        inner xsep=6pt, font=\ttfamily\small},
-      gen/.style={-{Triangle[open, length=7pt, width=7pt]}}]
-    \node[box] (api) {\shortstack{\textit{\small interfaccia}\\NBodySimulation}};
-    \node[box, below=0.7cm of api] (abs) {AbstractNBodySimulation};
-    \node[box, below=1.1cm of abs] (thr) {ThreadNBodySimulation};
-    \node[box, left=0.35cm of thr] (seq) {SequentialNBodySimulation};
-    \node[box, right=0.35cm of thr] (exe) {ExecutorNBodySimulation};
-    \draw[gen, dashed] (abs) -- (api);
-    \draw[gen] (thr) -- (abs);
-    \draw[gen] (seq.north) |- ($(abs.south)!0.5!(thr.north)$) -| (abs.south);
-    \draw[gen] (exe.north) |- ($(abs.south)!0.5!(thr.north)$) -| (abs.south);
-  \end{tikzpicture}
-  \caption{Gerarchia delle simulazioni: ogni sottoclasse implementa solo \texttt{computeStep()}.}
-  \label{fig:gerarchia}
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.85\textwidth]{MVC_UML}
+    \caption{Schema di applicazione del pattern MVC}
+    \label{fig:uml_mvc}
 \end{figure}
 
 % ======================================================
-%
-% 2.2 - SYNCHRONIZATION MONITORS
-%
+% 2.1.1 - MODEL
 % ======================================================
-\section{Monitor di sincronizzazione}
-\label{sec:monitor}
-% TODO: descrivere i monitor di sincronizzazione una volta implementati.
-\textbf{TODO}: da completare dopo l'implementazione dei monitor.
+\subsection{Modello}
+Come visto in fase di analisi, le versioni da realizzare differiscono solo per \emph{come} eseguire le due fasi di aggiornamento su tutti i corpi: in sequenza, con thread oppure executor.
+È stato applicato il pattern \emph{Template Method}, mostrato in \cref{fig:uml_simulators}: la classe astratta \texttt{AbstractNBodySimulation} definisce il metodo template \texttt{step()}, che invoca il metodo astratto \texttt{computeStep()}, e offre inoltre i metodi \texttt{updateVelocity(b)} e \texttt{updatePosition(b)} sul singolo corpo.
+In questo modo le versioni concorrenti si occupano solo di dividere il lavoro, sincronizzarsi e gestire le proprie risorse, e il controller può usarle tutte allo stesso modo tramite l'interfaccia \texttt{NBodySimulation}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{NBodySimulation}
+    \caption{Applicazione del pattern Template Method per i vari tipi di simulazione}
+    \label{fig:uml_simulators}
+\end{figure}
+
+% ======================================================
+% 2.1.2 - CONTROLLER
+% ======================================================
+\subsection{Controller}
+Il controller governa l'avanzamento della simulazione e gestisce gli eventi generati dalla vista; internamente è regolato da una macchina a stati finiti che ne stabilisce il comportamento, e il cui diagramma degli stati è riportato in \cref{fig:fsm_controller}.
+
+Gli eventi sono ricevuti dal metodo \texttt{handleEvent} (produttore di eventi) che li inserisce in una coda che sarà processata durante il ciclo di vita del controller (consumatore di eventi).
+
+Il ciclo \texttt{run}, eseguito fino al termine della simulazione, si divide principalmente in 3 fasi:
+\begin{itemize}
+  \item \textbf{Consumazione evento}: se presente, viene preso il prossimo evento dalla coda degli eventi e viene aggiornato lo stato interno del controller;
+  \item \textbf{Avanzamento simulazione}: viene richiesto al simulatore di eseguire uno step di simulazione;
+  \item \textbf{Fine step}: se era stato richiesto di eseguire un singolo step, torna allo stato di pausa.
+\end{itemize}
+
+I comandi hanno quindi effetto solo tra un passo di simulazione e l'altro: una pausa premuta durante un passo lascia finire il passo in corso, così la vista non mostra mai uno stato a metà.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{FSM_Controller}
+    \caption{Diagramma FSM degli stati di \texttt{SimulationController}}
+    \label{fig:fsm_controller}
+\end{figure}
+
+% ======================================================
+% 2.1.3 - VIEW
+% ======================================================
+\subsection{Vista}
+All'interno del progetto sono previste due implementazioni della vista:
+\begin{itemize}
+  \item \texttt{ConsoleReadonlySimulationView}: mostra solo l'inizio e la fine della simulazione tramite riga di comando, così da valutare puramente le performance dei simulatori;
+  \item \texttt{SwingSimulationView}: permette all'utente di scegliere le configurazioni della simulazione, interagire con essa e visualizzarne lo stato in tempo reale.
+\end{itemize}
+
+\subsubsection{SwingSimulationView}
+Per la creazione dell'interfaccia grafica è stato scelto di utilizzare la libreria Swing di Java.
+Poiché il controller lavora sull'interfaccia \texttt{NBodySimulation}, gestisce tutte le versioni delle simulazioni allo stesso modo.
+Nella versione con GUI infatti, l'utente sceglie quale implementazione del simulatore eseguire: sequenziale, multithread oppure con Executor.
+
+Sono coinvolti tre tipi di thread:
+\begin{itemize}
+  \item l'\emph{Event Dispatch Thread} (EDT) di Swing, che disegna la finestra e gestisce i pulsanti;
+  \item il thread della simulazione, che esegue i passi;
+  \item gli eventuali thread dell'implementazione scelta, che fanno i calcoli.
+\end{itemize}
+La simulazione non viene eseguita sull'EDT: se così fosse, durante il calcolo la finestra si bloccherebbe e i pulsanti non risponderebbero.
+
+Per disegnare, il thread della simulazione copia le posizioni dei corpi e le passa all'EDT con \texttt{invokeAndWait()}, quindi l'EDT non legge mai i corpi mentre vengono modificati.
 
 % ======================================================
 %
-% 2.3 - MULTITHREADED VERSION
+% 2.2 - MULTITHREADED VERSION
 %
 % ======================================================
-\clearpage
 \section{Versione multithread}
 \label{sec:design_thread}
 
 % ======================================================
-% 2.3.1 - STRUCTURE
+% 2.2.1 - STRUCTURE
 % ======================================================
 \subsection{Struttura}
-I corpi vengono divisi in tanti blocchi quanti sono i core, e a ogni blocco viene assegnato un worker.
-I worker sono creati una volta sola, all'inizio, e vengono riutilizzati per tutti i passi.
-Il thread che chiama \texttt{step()}, il \emph{master}, li coordina tramite tre barriere:
+I corpi vengono suddivisi in blocchi, e a ogni blocco viene assegnato un worker che è eseguito su un thread di sistema, il cui numero è scelto dall'utente durante la fase di configurazione.
+Avere un thread per ogni corpo rischierebbe un'esecuzione peggiore della sequenziale, visto che il costo dei context-switching dei migliaia di thread peserebbe più del guadagno dato dal lavoro parallelizzato.
+
+I worker sono creati una sola volta e riutilizzati per tutti i passi.
+Il thread \emph{master} che chiama \texttt{step()} coordina i worker tramite due barriere, come già analizzato nella \cref{subsec:sincronizzazione_fasi}:
 \begin{itemize}
-  \item \texttt{start}, tra master e worker, per far partire il passo;
-  \item \texttt{phase}, tra i soli worker, per separare le due fasi;
-  \item \texttt{end}, tra master e worker, per chiudere il passo.
+  \item \texttt{stepBarrier}, tra master e worker, attraversata all'inizio e alla fine di ogni iterazione;
+  \item \texttt{phaseBarrier}, tra i soli worker, che separa le due fasi (aggiornamento velocità e posizione).
 \end{itemize}
 
 % ======================================================
-% 2.3.2 - BEHAVIOUR
+% 2.2.2 - SYNCHRONIZATION MONITORS
+% ======================================================
+\subsection{Monitor di sincronizzazione}
+Come richiesto dalle specifiche, la coordinazione tra i thread della versione multithread è affidata a un monitor con comportamento a barriera implementato appositamente, \texttt{MonitorBarrier}.
+
+\subsubsection{\texttt{MonitorBarrier}: Barriera ciclica}
+\label{subsec:barrier}
+I suoi metodi sono \texttt{synchronized} per garantire l'accesso esclusivo alla barriera, l'attesa avviene tramite \texttt{wait()} all'interno di un ciclo \texttt{while} e ogni cambiamento di stato invoca \texttt{notifyAll()}.
+La barriera sospende i thread che invocano \texttt{await()} finché non sono arrivati tutti: l'ultimo li risveglia e la riporta allo stato iniziale, così da poterla riutilizzare a ogni passo (\emph{cyclic barrier}).
+Se un thread viene interrotto o un \texttt{BodyWorker} termina, la barriera si rompe e sblocca tutti, evitando attese infinite.
+
+% ======================================================
+% 2.2.3 - BEHAVIOUR
 % ======================================================
 \subsection{Comportamento}
 Un passo si svolge come in \cref{fig:passo}.
-Quando il master arriva su \texttt{start}, i worker partono e calcolano le velocità del proprio blocco.
-Chi finisce prima aspetta gli altri su \texttt{phase}; poi tutti aggiornano le posizioni e si ritrovano su \texttt{end}.
-A quel punto il master aggiorna il tempo virtuale, mentre i worker tornano ad aspettare su \texttt{start} il passo successivo.
-A fine simulazione il master chiama \texttt{shutdown()} e i worker terminano.
+Quando il master raggiunge \texttt{stepBarrier}, i worker calcolano le velocità del proprio blocco.
+Chi termina prima attende gli altri su \texttt{phaseBarrier}; successivamente tutti aggiornano le posizioni e si ritrovano, insieme al master, su \texttt{stepBarrier}.
+A quel punto il master aggiorna il tempo virtuale, mentre i worker attendono il passo successivo.
+A fine simulazione il metodo \texttt{close()} interrompe i worker.
 
 \begin{figure}[H]
   \centering
@@ -84,7 +136,7 @@ A fine simulazione il master chiama \texttt{shutdown()} e i worker terminano.
     \foreach \y/\name in {0/master, -1/worker 1, -2/worker 2, -3/worker 3}
       \node[anchor=east, font=\small] at (-0.2, \y) {\name};
     % barriers
-    \foreach \x/\name in {0/start, 5.2/phase, 8.6/end}
+    \foreach \x/\name in {0/stepBarrier, 5.2/phaseBarrier, 8.6/stepBarrier}
       \draw[dashed, thick] (\x, 0.7) node[above, font=\ttfamily\small] {\name} -- (\x, -3.5);
     % master
     \draw[wait] (0, 0) -- (8.6, 0);
@@ -104,91 +156,34 @@ A fine simulazione il master chiama \texttt{shutdown()} e i worker terminano.
       \draw[wait] (8.6, 0) -- (9.1, 0); \node[anchor=west] at (9.2, 0) {attesa};
     \end{scope}
   \end{tikzpicture}
-  \caption{Un passo della versione multithread con tre worker.}
+  \caption{Un passo della versione multithread con tre worker}
   \label{fig:passo}
 \end{figure}
 
-La barriera \texttt{phase} garantisce che nessuno aggiorni le posizioni mentre un altro le sta ancora leggendo, mentre \texttt{end} garantisce che il master veda solo stati completi.
+La \texttt{phaseBarrier} garantisce che nessuna posizione venga aggiornata mentre un altro worker la sta ancora leggendo, mentre il secondo attraversamento di \texttt{stepBarrier} garantisce che il master osservi solo stati completi.
 Il modello FSP di questo comportamento è descritto nel \cref{chap:fsp}.
 
 % ======================================================
 %
-% 2.4 - TASK-BASED VERSION
+% 2.3 - TASK-BASED VERSION
 %
 % ======================================================
-\section{Versione task-based (Executor Framework)}
+\section{Versione task-based (Java Executor Framework)}
 \label{sec:design_executor}
 
 % ======================================================
-% 2.4.1 - STRUCTURE
+% 2.3.1 - STRUCTURE
 % ======================================================
 \subsection{Struttura}
-% TODO: descrivere la struttura della versione con Executor una volta implementata.
-\textbf{TODO}: da completare dopo l'implementazione della versione con Executor.
+La versione task-based utilizza un \emph{fixed thread pool}, creato insieme alla simulazione e riutilizzato per tutti i passi.
+Poiché i task non corrispondono a un intero thread di sistema ma sono molto più leggeri, per ogni fase viene creato un task per corpo, che il pool distribuisce dinamicamente tra i thread scelti (\emph{load balancing}).
+Il numero di thread su cui la JVM può far eseguire i task è scelto dall'utente in fase di configurazione.
 
 % ======================================================
-% 2.4.2 - BEHAVIOUR
+% 2.3.2 - BEHAVIOUR
 % ======================================================
 \subsection{Comportamento}
-% TODO: descrivere il comportamento della versione con Executor una volta implementata.
-\textbf{TODO}: da completare dopo l'implementazione della versione con Executor.
-
-% ======================================================
-%
-% 2.5 - GUI VERSION
-%
-% ======================================================
-\clearpage
-\section{Versione con GUI}
-\label{sec:design_gui}
-
-% ======================================================
-% 2.5.1 - STRUCTURE
-% ======================================================
-\subsection{Struttura}
-Nella versione con GUI l'utente sceglie quale implementazione eseguire: sequenziale, multithread oppure con Executor.
-Il controller lavora sull'interfaccia \texttt{NBodySimulation}, quindi gestisce tutte le versioni allo stesso modo.
-
-Sono coinvolti tre tipi di thread:
-\begin{itemize}
-  \item l'\emph{Event Dispatch Thread} (EDT) di Swing, che disegna la finestra e gestisce i pulsanti;
-  \item il thread della simulazione, che esegue i passi;
-  \item gli eventuali thread dell'implementazione scelta, che fanno i calcoli.
-\end{itemize}
-La simulazione non gira sull'EDT: altrimenti, durante il calcolo, la finestra si bloccherebbe e i pulsanti non risponderebbero.
-
-% ======================================================
-% 2.5.2 - SIMULATION CONTROL
-% ======================================================
-\subsection{Controllo della simulazione}
-I pulsanti chiamano i metodi di \texttt{SimulationControl}, che cambiano lo stato del monitor e ritornano subito.
-Prima di ogni passo, il thread della simulazione chiama \texttt{awaitNextStep()}: se la simulazione è in pausa aspetta, altrimenti esegue il passo oppure termina.
-Gli stati e i comandi che li cambiano sono riportati in \cref{fig:controllo}.
-
-\begin{figure}[H]
-  \centering
-  \begin{tikzpicture}[
-      state/.style={draw, rounded corners=3pt, fill=gray!8, minimum width=2.3cm,
-        minimum height=0.8cm, font=\ttfamily\small},
-      tr/.style={-{Stealth}, thick},
-      lbl/.style={font=\small, fill=white, inner sep=1.5pt}]
-    \node[state] (ready) at (0, 0) {READY};
-    \node[state] (run) at (4.2, 0) {RUNNING};
-    \node[state] (pause) at (8.4, 0) {PAUSED};
-    \node[state] (step) at (8.4, -2.6) {STEPPING};
-    \node[state, fill=red!10] (stop) at (12.6, -1.3) {STOPPED};
-    \draw[tr] (ready) -- node[lbl, above] {start} (run);
-    \draw[tr] (ready.south) |- node[lbl, pos=0.75, below] {step} (step);
-    \draw[tr] (run) to[bend left=20] node[lbl, above] {pause} (pause);
-    \draw[tr] (pause) to[bend left=20] node[lbl, below] {resume} (run);
-    \draw[tr] (pause) to[bend left=25] node[lbl, right] {step} (step);
-    \draw[tr] (step) to[bend left=25] node[lbl, left] {un passo} (pause);
-    \draw[tr] (run) to[loop above, looseness=6] node[lbl, above] {un passo} (run);
-    \draw[tr, dashed] ($(stop.west) + (-1.4, 0)$) -- node[lbl, above] {stop} (stop);
-  \end{tikzpicture}
-  \caption{Stati di \texttt{SimulationControl}. Il comando stop porta in \texttt{STOPPED} da qualsiasi stato.}
-  \label{fig:controllo}
-\end{figure}
-
-I comandi hanno effetto solo tra un passo e l'altro: una pausa premuta durante un passo lascia finire il passo in corso, così la vista non mostra mai uno stato a metà.
-Per disegnare, il thread della simulazione copia le posizioni dei corpi e le passa all'EDT con \texttt{invokeAndWait()}, quindi l'EDT non legge mai i corpi mentre vengono modificati.
+A ogni iterazione il master sottomette un task \texttt{updateVelocity(b)} per ogni corpo e ne attende il completamento; solo successivamente sottomette \texttt{updatePosition(b)}.
+La barriera è infatti sostituita dal metodo \texttt{invokeAll()} di \texttt{ExecutorService}, che riprende il flusso d'esecuzione solo al completamento di tutti i task sottomessi.
+Si ottengono così le stesse garanzie della versione multithread (vedi \cref{sec:design_thread}), delegando la sincronizzazione all'Executor Framework.
+A fine simulazione il metodo \texttt{close()} termina il pool tramite \texttt{shutdownNow()}.

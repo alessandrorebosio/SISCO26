@@ -1,0 +1,104 @@
+package it.unibo.sisco.game.core;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.IntStream;
+
+import com.google.common.base.Preconditions;
+
+import it.unibo.sisco.game.api.Board;
+import it.unibo.sisco.game.api.Mark;
+import it.unibo.sisco.game.api.Strategy;
+
+public final class Strategies {
+
+    /**
+     * Returns the strategy that plays at random.
+     *
+     * @return the random strategy
+     */
+    public static Strategy random() {
+        return new Strategy() {
+
+            @Override
+            public int move(Board board, Mark mark) {
+                checkMove(board, mark);
+
+                final List<Integer> free = board.free();
+                return free.get(ThreadLocalRandom.current().nextInt(free.size()));
+            }
+
+            @Override
+            public String toString() {
+                return "random";
+            }
+        };
+    }
+
+    /**
+     * Returns the strategy that plays the best move.
+     *
+     * @return the smart strategy
+     */
+    public static Strategy smart() {
+        return new Strategy() {
+
+            @Override
+            public int move(Board board, Mark mark) {
+                checkMove(board, mark);
+
+                return board.free().stream()
+                        .max(Comparator.comparingInt(cell -> minimax(board.play(cell, mark), mark, mark.other())))
+                        .orElseThrow();
+            }
+
+            @Override
+            public String toString() {
+                return "smart";
+            }
+        };
+    }
+
+    /**
+     * Checks the arguments of {@link Strategy#move(Board, Mark)}.
+     *
+     * @param board the current board
+     * @param mark  the mark of the player who moves
+     */
+    private static void checkMove(final Board board, final Mark mark) {
+        Preconditions.checkNotNull(board, "The board is null");
+        Preconditions.checkNotNull(mark, "The mark is null");
+        Preconditions.checkArgument(mark != Mark.EMPTY, "A move needs the mark of a player");
+        Preconditions.checkArgument(!board.isOver(), "The game is over");
+    }
+
+    /**
+     * Returns the score of a board for a player, when both players play their best
+     * from now on.
+     *
+     * <p>
+     * A win counts more the sooner it comes, so the free cells left are added to
+     * it; in the same way, a
+     * later loss counts less.
+     *
+     * @param board the board to score
+     * @param me    the mark of the player the score is for
+     * @param turn  the mark of the player who moves next
+     * @return a positive score if me wins, a negative one if me loses, zero for a
+     *         tie
+     */
+    private static int minimax(final Board board, final Mark me, final Mark turn) {
+        final Mark winner = board.winner();
+        final List<Integer> free = board.free();
+        if (winner != Mark.EMPTY) {
+            final int score = 1 + free.size();
+            return winner == me ? score : -score;
+        }
+        if (free.isEmpty()) {
+            return 0;
+        }
+        final IntStream scores = free.stream().mapToInt(cell -> minimax(board.play(cell, turn), me, turn.other()));
+        return (turn == me ? scores.max() : scores.min()).orElseThrow();
+    }
+}

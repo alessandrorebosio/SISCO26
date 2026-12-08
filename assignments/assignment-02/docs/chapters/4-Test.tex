@@ -14,11 +14,23 @@
 I test sono stati eseguiti su un Apple M2 con 8 core, 4 ad alte prestazioni (\emph{performance core}) e 4 a basso consumo (\emph{efficiency core}), con Java 21.
 
 Ogni misura comprende $M = 100$ passi, senza GUI, partendo dagli stessi corpi iniziali.
+Per valutare le prestazioni delle versioni concorrenti rispetto all'esecuzione sequenziale si utilizzano due metriche fondamentali:
+\begin{itemize}
+  \item \textbf{Speedup ($S$)}: il rapporto tra il tempo di esecuzione sequenziale e quello parallelo con $N$ unità di elaborazione:
+  \[
+    S = \frac{T_{\text{seq}}}{T_{\text{par}}}
+  \]
+  \item \textbf{Efficienza ($E$)}: Indica la frazione di capacità computazionale effettivamente sfruttata su ciascun core:
+  \[
+    E = \frac{S}{N}
+  \]
+\end{itemize}
 
-Come indice di prestazione si usa lo \emph{speedup}, ovvero il rapporto tra il tempo sequenziale e quello concorrente:
+Il massimo speedup ottenibile parallelizzando un programma è vincolato dalla Legge di Amdahl:
 \[
-  S = \frac{T_{seq}}{T_{par}}
+  S_{\max}(N) = \frac{1}{(1 - P) + \frac{P}{N}}
 \]
+dove $P \in [0, 1]$ rappresenta la frazione parallelizzabile dell'algoritmo e $(1 - P)$ la componente sequenziale non parallelizzabile.
 
 % ======================================================
 % 4.1.2 - SEQUENTIAL COMPARISON

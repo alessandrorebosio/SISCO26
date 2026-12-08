@@ -60,7 +60,8 @@ public final class VertxPdfScanner implements PdfScanner {
                     if (props.isDirectory()) {
                         return scanDirectory(entryPath);
                     } else if (props.isRegularFile() && isPdfFile(entryPath)) {
-                        return inspectPdfFile(Path.of(entryPath)).map(List::of);
+                        return inspectPdfFile(Path.of(entryPath)).map(List::of)
+                                .recover(ignored -> Future.succeededFuture(List.of()));
                     } else {
                         return Future.succeededFuture(List.of());
                     }

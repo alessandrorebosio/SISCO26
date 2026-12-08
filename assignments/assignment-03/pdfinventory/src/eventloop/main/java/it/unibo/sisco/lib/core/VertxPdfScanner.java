@@ -70,7 +70,7 @@ public final class VertxPdfScanner implements PdfScanner {
                     if (props.isDirectory()) {
                         return scanDirectory(path);
                     } else if (props.isRegularFile()
-                            && path.toString().toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)) {
+                            && path.toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)) {
                         return inspectPdfFile(Path.of(path)).map(List::of)
                                 .recover(ignored -> Future.succeededFuture(List.of()));
                     } else {
@@ -88,7 +88,9 @@ public final class VertxPdfScanner implements PdfScanner {
 
     /**
      * Inspects the given PDF file to determine its number of pages, returning a
-     * {@link Future} that will be completed with a {@link PdfFile} object.
+     * {@link Future} that will be completed with a {@link PdfFile} object. The
+     * blocking read runs on the worker pool without ordering, so several files
+     * are read at the same time, up to the size of the pool.
      *
      * @param filePath the path to the PDF file
      * @return a {@link Future} that will be completed with a {@link PdfFile} object
@@ -98,6 +100,6 @@ public final class VertxPdfScanner implements PdfScanner {
             try (PDDocument document = Loader.loadPDF(filePath.toFile())) {
                 return new PdfFile(filePath.toAbsolutePath(), document.getNumberOfPages());
             }
-        });
+        }, false);
     }
 }

@@ -8,9 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.stream.Stream;
 
@@ -45,7 +42,8 @@ import it.unibo.sisco.lib.api.PdfScanner;
  */
 public final class VirtualThreadsPdfScanner implements PdfScanner {
 
-    private final PageCounter pageCounter;
+    private static final String PDF_EXTENSION = ".pdf";
+
     private final Semaphore openFiles;
 
     /**
@@ -55,25 +53,7 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      * @throws IllegalArgumentException if {@code maxOpenFiles} is not positive
      */
     public VirtualThreadsPdfScanner(final int maxOpenFiles) {
-        this(file -> {
-            try (PDDocument document = Loader.loadPDF(file.toFile())) {
-                return document.getNumberOfPages();
-            }
-        }, maxOpenFiles);
-    }
-
-    /**
-     * Creates a scanner that counts the pages with the given counter, for example a
-     * fake one in the tests.
-     *
-     * @param pageCounter  counts the pages of one PDF file
-     * @param maxOpenFiles the most PDF files open at the same time
-     * @throws NullPointerException     if {@code pageCounter} is {@code null}
-     * @throws IllegalArgumentException if {@code maxOpenFiles} is not positive
-     */
-    VirtualThreadsPdfScanner(final PageCounter pageCounter, final int maxOpenFiles) {
         Preconditions.checkArgument(maxOpenFiles > 0, "maxOpenFiles must be positive");
-        this.pageCounter = Preconditions.checkNotNull(pageCounter, "pageCounter must not be null");
         this.openFiles = new Semaphore(maxOpenFiles);
     }
 
@@ -101,18 +81,16 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      * @return the PDF files that could be read
      */
     private List<PdfFile> scan(final Path directory) {
-        final List<Future<Optional<PdfFile>>> reads;
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-                Stream<Path> pdfs = Files.find(directory, Integer.MAX_VALUE,
-                        (path, attributes) -> attributes.isRegularFile()
-                                && path.toString().toLowerCase(Locale.ROOT).endsWith(".pdf"))) {
-            reads = pdfs.map(pdf -> executor.submit(() -> read(pdf))).toList();
+        try (Stream<Path> pdfs = Files.find(directory, Integer.MAX_VALUE,
+                (path, attributes) -> attributes.isRegularFile()
+                        && path.toString().toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION))) {
+            final List<CompletableFuture<Optional<PdfFile>>> reads = pdfs
+                    .map(pdf -> CompletableFuture.supplyAsync(() -> read(pdf), Thread::startVirtualThread))
+                    .toList();
+            return reads.stream().map(CompletableFuture::join).flatMap(Optional::stream).toList();
         } catch (final IOException e) {
             throw new UncheckedIOException(e);
         }
-        // Closing the executor has waited for every read, so each result is already
-        // there.
-        return reads.stream().flatMap(read -> read.resultNow().stream()).toList();
     }
 
     /**
@@ -124,8 +102,8 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      */
     private Optional<PdfFile> read(final Path file) {
         this.openFiles.acquireUninterruptibly();
-        try {
-            return Optional.of(new PdfFile(file, pageCounter.count(file)));
+        try (PDDocument document = Loader.loadPDF(file.toFile())) {
+            return Optional.of(new PdfFile(file, document.getNumberOfPages()));
         } catch (final IOException e) {
             return Optional.empty();
         } finally {

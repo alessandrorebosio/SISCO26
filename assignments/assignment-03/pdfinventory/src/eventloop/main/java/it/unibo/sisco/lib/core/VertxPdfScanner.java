@@ -3,6 +3,7 @@ package it.unibo.sisco.lib.core;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 import io.vertx.core.Future;
@@ -46,9 +47,10 @@ public final class VertxPdfScanner implements PdfScanner {
     }
 
     /**
-     * Scans the given directory recursively, returning a {@link Future} that will be completed with a list of {@link PdfFile} objects representing the PDF files found.
+     * Scans the given directory recursively, returning a {@link Future} that will be completed
+     * with a list of {@link PdfFile} objects representing the PDF files found.
      *
-     * @param dirPath
+     * @param dirPath the path of the directory to scan
      * @return a {@link Future} that will be completed with a list of {@link PdfFile} objects
      */
     private Future<List<PdfFile>> scanDirectory(final String dirPath) {
@@ -80,7 +82,8 @@ public final class VertxPdfScanner implements PdfScanner {
     }
 
     /**
-     * Inspects the given PDF file to determine its number of pages, returning a {@link Future} that will be completed with a {@link PdfFile} object.
+     * Inspects the given PDF file to determine its number of pages, returning a {@link Future}
+     * that will be completed with a {@link PdfFile} object.
      *
      * @param filePath the path to the PDF file
      * @return a {@link Future} that will be completed with a {@link PdfFile} object
@@ -102,6 +105,6 @@ public final class VertxPdfScanner implements PdfScanner {
      * @return true if the path ends with ".pdf" (case-insensitive), false otherwise
      */
     private static boolean isPdfFile(final String path) {
-        return path.toLowerCase().endsWith(PDF_EXTENSION);
+        return path.toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION);
     }
 }

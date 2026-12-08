@@ -46,19 +46,22 @@ javac --release 11 -d out MyModel.java
 ./scripts/run-jpf.sh MyModel.jpf
 ```
 
-The N-body simulation of assignment-02 is a Gradle project that uses Java 21
-through a Gradle toolchain. Run it from its folder with the wrapper:
+The N-body simulation of assignment-02 is a Gradle build with two subprojects in
+`src/`: `app`, the simulation (Java 21), and `jpf`, its simplified copy for JPF
+(Java 11). Gradle provides both JDKs through its toolchains. Run it from its
+folder with the wrapper:
 
 ```bash
 cd assignments/assignment-02/nbody
-./gradlew build
+./gradlew :app:build
+./gradlew :jpf:jpfAll
 ```
 
 The build fails on any compiler warning (`-Xlint:all -Werror`), on missing or
 malformed Javadoc of public/protected code, and on Checkstyle, PMD or SpotBugs
-violations. Their rules live in `assignments/assignment-02/nbody/config/` and
-are derived from [gradle-java-qa](https://github.com/DanySK/gradle-java-qa).
-JaCoCo writes the test coverage report to `build/reports/jacoco/`.
+violations. Their rules live in `assignments/assignment-02/nbody/config/`
+and are derived from [gradle-java-qa](https://github.com/DanySK/gradle-java-qa).
+JaCoCo writes the test coverage report to `src/app/build/reports/jacoco/`.
 
 The assignment-specific documentation is available in:
 

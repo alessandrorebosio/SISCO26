@@ -31,7 +31,7 @@ public final class Main {
                 .onSuccess(inventory -> {
                     System.out.println("Found " + inventory.files().size() + " PDF files:");
                     inventory.files().forEach(pdf ->
-                            System.out.println(" - " + pdf.name() + " (" + pdf.pages() + " pages) -> " + pdf.path())
+                            System.out.println(pdf.pages() + "\t" + pdf.name() + "\t" + pdf.path().getParent())
                     );
                     vertx.close();
                 })

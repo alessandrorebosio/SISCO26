@@ -21,9 +21,9 @@
 \usepackage{textcomp}
 \usepackage{siunitx}
 \usepackage[italian]{babel}
-\usepackage[capitalise, italian]{cleveref}
 \usepackage{pdflscape}
 \usepackage{needspace}
+\usepackage[capitalise, italian]{cleveref}
 \usepackage{tikz}
 \usetikzlibrary{positioning, arrows.meta, automata, calc, fit}
 \lstdefinestyle{fsp}{
@@ -37,6 +37,17 @@
   columns=fullflexible, keepspaces=true,
   showstringspaces=false
 }
+\lstdefinestyle{jpf}{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  backgroundcolor=\color{gray!8},
+  showstringspaces=false,
+  aboveskip=1em,
+  belowskip=1em
+}
 
 % ====================================================
 %
@@ -45,7 +56,7 @@
 % ====================================================
 \geometry{margin=1in}
 \emergencystretch=3em
-\graphicspath{ {./img/} }
+\graphicspath{ {./resources/} }
 \textwidth=450pt\oddsidemargin=0pt
 
 % ====================================================
@@ -65,7 +76,6 @@
 \include{chapters/1-Analysis}
 \include{chapters/2-Design}
 \include{chapters/3-FSP}
-\include{chapters/4-Performance}
-\include{chapters/5-JPF}
+\include{chapters/4-Test}
 
 \end{document}

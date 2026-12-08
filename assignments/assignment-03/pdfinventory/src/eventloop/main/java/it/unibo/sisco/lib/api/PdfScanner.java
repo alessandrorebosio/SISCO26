@@ -8,6 +8,7 @@ import io.vertx.core.Future;
  * Builds, asynchronously, the inventory of the PDF files found in a directory
  * tree.
  *
+ * @author Alessandro Rebosio
  */
 public interface PdfScanner {
 

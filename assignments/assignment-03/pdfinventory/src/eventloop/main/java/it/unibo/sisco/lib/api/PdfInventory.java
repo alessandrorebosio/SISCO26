@@ -6,6 +6,7 @@ import java.util.List;
  * The inventory of the PDF files found in a directory and in all its
  * subdirectories.
  *
+ * @author Alessandro Rebosio
  * @param files the PDF files found, as an unmodifiable list
  */
 public record PdfInventory(List<PdfFile> files) {

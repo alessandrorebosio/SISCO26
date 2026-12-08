@@ -18,7 +18,8 @@ public final class Main {
     }
 
     /**
-     * Starts the application, scanning the given directory for PDF files and printing the inventory.
+     * Starts the application, scanning the given directory for PDF files and
+     * printing the inventory.
      *
      * @param args the command-line arguments: optional target directory path
      */
@@ -31,8 +32,7 @@ public final class Main {
                 .onSuccess(inventory -> {
                     System.out.println("Found " + inventory.files().size() + " PDF files:");
                     inventory.files().forEach(pdf ->
-                            System.out.println(pdf.pages() + "\t" + pdf.name() + "\t" + pdf.path().getParent())
-                    );
+                        System.out.printf("%5s  %-100s  %s%n", pdf.pages(), pdf.name(), pdf.path().getParent()));
                     vertx.close();
                 })
                 .onFailure(error -> {

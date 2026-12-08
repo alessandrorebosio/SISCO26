@@ -1,4 +1,5 @@
 \chapter{Versione asincrona basata su event-loop}
+\label{chap:eventloop}
 
 % ======================================================
 %
@@ -6,6 +7,16 @@
 %
 % ======================================================
 \section{Strategia adottata}
+\label{sec:eventloop_strategia}
+Come evidenziato in fase di analisi precedente(vedi \cref{sec:aspetti_concorrenza}), la costruzione dell'inventario è un problema prettamente \emph{I/O-bound}.
+La programmazione asincrona basata su \emph{event-loop} (realizzata tramite il toolkit \textbf{Eclipse Vert.x}) adotta un modello duale: un singolo thread di controllo preleva ed esegue in modo atomico i gestori di eventi (\emph{handler}) da una coda FIFO, senza mai bloccarsi.
+
+Per rispettare questa regola ed evitare la frammentazione del codice, la strategia è articolata su tre punti principali:
+\begin{enumerate}
+  \item \textbf{Navigazione non bloccante del file system}: l'esplorazione delle directory (\texttt{readDir}) e l'ispezione dei metadati (\texttt{props}) avvengono tramite le API asincrone native di Vert.x, concatenando le operazioni mediante \texttt{Future} e \texttt{compose};
+  \item \textbf{Delega del parsing bloccante ai worker}: poiché \emph{Apache PDFBox} esegue lettura da disco e parsing in modo sincrono e bloccante, il conteggio delle pagine di ciascun PDF viene spostato sul worker pool interno di Vert.x tramite \texttt{executeBlocking};
+  \item \textbf{Sincronizzazione senza stato condiviso}: i risultati parziali delle sottocartelle e dei singoli file vengono raccolti in tramite \texttt{Future.all}, eliminando la necessità di lock, semafori o strutture dati concorrenti.
+\end{enumerate}
 
 % ======================================================
 %
@@ -13,6 +24,33 @@
 %
 % ======================================================
 \section{Struttura della libreria}
+La libreria è suddivisa in due package che separano il contratto pubblico dall'implementazione legata al framework Vert.x (\cref{fig:eventloop_struttura}):
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.8cm,
+        inner xsep=6pt, font=\ttfamily\small},
+      pkg/.style={draw, dashed, rounded corners=4pt, inner sep=10pt},
+      gen/.style={-{Triangle[open, length=7pt, width=7pt]}, dashed},
+      use/.style={-{Stealth}, thick}]
+    \node[box] (scanner) {\shortstack{\textit{\small interfaccia}\\PdfScanner}};
+    \node[box, right=1.2cm of scanner] (inv) {\shortstack{\textit{\small record}\\PdfInventory}};
+    \node[box, right=1.2cm of inv] (file) {\shortstack{\textit{\small record}\\PdfFile}};
+    \node[box, below=1.6cm of scanner] (impl) {VertxPdfScanner};
+    \node[box, right=1.0cm of impl] (counter) {\shortstack{\textit{\small utility}\\PageCounter}};
+    \node[pkg, fit=(scanner)(inv)(file), label={[font=\ttfamily\small]above:lib.api}] {};
+    \node[pkg, fit=(impl)(counter), label={[font=\ttfamily\small]below:lib.core}] {};
+    \draw[gen] (impl) -- (scanner);
+    \draw[use] (impl) -- (counter);
+    \draw[use] (scanner) -- node[above, font=\small] {crea} (inv);
+    \draw[use] (inv) -- node[above, font=\small] {0..*} (file);
+  \end{tikzpicture}
+  \caption{Struttura della libreria nella versione basata su event-loop.}
+  \label{fig:eventloop_struttura}
+\end{figure}
+
+In particolare, \texttt{VertxPdfScanner} riceve nel costruttore un'istanza di \texttt{Vertx} e implementa \texttt{getPdfInventory}, restituendo immediatamente un \texttt{Future<PdfInventory>} di Vert.x, mentre \texttt{PageCounter} incapsula la chiamata statica a PDFBox (\texttt{Loader.loadPDF}).
 
 % ======================================================
 %
@@ -20,6 +58,52 @@
 %
 % ======================================================
 \section{Comportamento}
+A runtime, l'invocazione di \texttt{getPdfInventory} avvia la visita ricorsiva dell'albero delle directory, usando le API asincrone \texttt{fs.readDir} e \texttt{fs.props}.
+Per ogni sottocartella individuata viene innestata una nuova catena asincrona di \texttt{Future}; per ogni file \texttt{.pdf}, invece, l'event-loop sottomette l'esecuzione di \texttt{PageCounter.count} al worker pool di Vert.x tramite \texttt{executeBlocking} (\cref{fig:eventloop_comportamento}).
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[x=1cm, y=0.75cm,
+      loopbar/.style={fill=blue!25, draw=blue!60!black},
+      workerbar/.style={fill=orange!35, draw=orange!70!black},
+      done/.style={fill=green!25, draw=green!50!black},
+      idle/.style={densely dotted, thick, gray},
+      event/.style={-{Stealth}, gray}]
+    % labels
+    \foreach \y/\name in {0/main, -1/event loop, -2/worker 1, -3/worker 2, -4/worker 3}
+      \node[anchor=east, font=\small] at (-0.2, \y) {\name};
+    % main: register callback, terminates immediately without blocking
+    \draw[loopbar] (0, -0.2) rectangle (0.7, 0.2);
+    \draw[event] (0.7, -0.2) -- (0.9, -0.8);
+    % event loop: readDir/props, dispatch blocking, idle, Future.all callback
+    \draw[loopbar] (0.9, -1.2) rectangle (2.6, -0.8);
+    \draw[idle] (2.6, -1) -- (5.2, -1);
+    \draw[loopbar] (5.2, -1.2) rectangle (5.6, -0.8);
+    \draw[idle] (5.6, -1) -- (6.8, -1);
+    \draw[loopbar] (6.8, -1.2) rectangle (7.2, -0.8);
+    \draw[idle] (7.2, -1) -- (8.2, -1);
+    \draw[done] (8.2, -1.2) rectangle (9.6, -0.8);
+    % workers: executeBlocking PDFBox
+    \foreach \y/\s/\e in {-2/1.5/5.2, -3/1.9/6.8, -4/2.3/8.2} {
+      \draw[event] (\s, -1.2) -- (\s, \y+0.2);
+      \draw[workerbar] (\s, \y-0.2) rectangle (\e, \y+0.2);
+      \draw[event] (\e, \y+0.2) -- (\e, -1.2);
+    }
+    % Future.all marker
+    \draw[dashed, thick] (8.2, 0.7) node[above, font=\ttfamily\small] {Future.all} -- (8.2, -4.5);
+    % legend
+    \begin{scope}[shift={(0.1, -5.4)}, font=\small]
+      \draw[loopbar] (0, -0.15) rectangle (0.5, 0.15); \node[anchor=west] at (0.6, 0) {event-loop};
+      \draw[workerbar] (2.6, -0.15) rectangle (3.1, 0.15); \node[anchor=west] at (3.2, 0) {parsing PDF};
+      \draw[done] (5.7, -0.15) rectangle (6.2, 0.15); \node[anchor=west] at (6.3, 0) {aggregazione};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Esecuzione event-driven: l'event-loop delega il parsing bloccante ai worker e resta libero fino al completamento di tutti i \texttt{Future}.}
+  \label{fig:eventloop_comportamento}
+\end{figure}
+I thread worker elaborano i PDF in parallelo e, al termine di ciascuna lettura, accodano un evento di completamento nella coda FIFO dell'event-loop.
+L'operatore \texttt{Future.all} raccoglie in modo non bloccante i risultati di tutti i rami della ricorsione e, al completamento dell'ultimo \texttt{Future}, assembla l'oggetto \texttt{PdfInventory} finale.
+In caso di errore durante la lettura di una directory o di un file PDF, l'eccezione viene propagata lungo la catena dei \texttt{Future} fino al gestore \texttt{onFailure} del chiamante.
 
 % ======================================================
 %
@@ -27,3 +111,19 @@
 %
 % ======================================================
 \section{Programma di esempio}
+Il programma di esempio (\texttt{it.unibo.sisco.Main}) istanzia il runtime di Vert.x tramite \texttt{Vertx.vertx()}, crea un \texttt{VertxPdfScanner} e avvia la scansione sulla directory passata come argomento da riga di comando (oppure sulla directory corrente in sua assenza):
+\begin{lstlisting}[style=terminal]
+$ ./gradlew :eventloop:run --args="[directory]"
+\end{lstlisting}
+
+A differenza della versione con virtual thread—in cui il chiamante si sincronizza con \texttt{join()}—qui il thread \texttt{main} registra esclusivamente le callback asincrone \texttt{onSuccess} e \texttt{onFailure} sul \texttt{Future<PdfInventory>} e termina subito senza bloccarsi.
+Al completamento della scansione, la callback \texttt{onSuccess} viene eseguita sull'event-loop, stampa il riepilogo dei file individuati e invoca \texttt{vertx.close()} per arrestare l'event-loop e i worker pool (che altrimenti manterrebbero attiva la JVM, essendo thread non \emph{daemon}).
+
+Ad esempio, eseguito sulla cartella degli assignment del corso, il programma produce:
+\begin{lstlisting}[style=terminal]
+$ ./gradlew :eventloop:run --args="."
+@@Found 3 PDF files:
+@@ - report.pdf (12 pages) -> ./assignment-01/docs/out/report.pdf
+@@ - report.pdf (10 pages) -> ./assignment-03/docs/out/report.pdf
+@@ - report.pdf (13 pages) -> ./assignment-02/docs/out/report.pdf
+\end{lstlisting}

@@ -7,7 +7,6 @@ import com.google.common.base.Preconditions;
 /**
  * A PDF file found while building an inventory.
  *
- * @author Alessandro Rebosio
  * @param path  the location of the file in the file system
  * @param pages the number of pages of the file
  */

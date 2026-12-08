@@ -1,29 +1,43 @@
 package it.unibo.sisco;
 
+import java.nio.file.Path;
+
 import io.vertx.core.Vertx;
+import it.unibo.sisco.lib.api.PdfScanner;
+import it.unibo.sisco.lib.core.VertxPdfScanner;
 
 /**
  * Entry point of the event-loop version of the inventory.
  *
- * <p>For now it only runs one task on a Vert.x event loop and then closes Vert.x, to show that the subproject builds
- * and runs.
+ * @author Matteo Monari
  */
-@SuppressWarnings("PMD.SystemPrintln") // placeholder output until the inventory is implemented
+@SuppressWarnings("PMD.SystemPrintln")
 public final class Main {
 
     private Main() {
     }
 
     /**
-     * Starts the program.
+     * Starts the application, scanning the given directory for PDF files and printing the inventory.
      *
-     * @param args the command-line arguments, currently unused
+     * @param args the command-line arguments: optional target directory path
      */
     public static void main(final String[] args) {
+        final Path directory = args.length > 0 ? Path.of(args[0]) : Path.of(".");
         final Vertx vertx = Vertx.vertx();
-        vertx.runOnContext(ignored -> {
-            System.out.println("eventloop: hello from " + Thread.currentThread().getName());
-            vertx.close();
-        });
+        final PdfScanner scanner = new VertxPdfScanner(vertx);
+
+        scanner.getPdfInventory(directory)
+                .onSuccess(inventory -> {
+                    System.out.println("Found " + inventory.files().size() + " PDF files:");
+                    inventory.files().forEach(pdf ->
+                            System.out.println(" - " + pdf.name() + " (" + pdf.pages() + " pages) -> " + pdf.path())
+                    );
+                    vertx.close();
+                })
+                .onFailure(error -> {
+                    System.err.println("Error while scanning directory: " + error.getMessage());
+                    vertx.close();
+                });
     }
 }

@@ -1,7 +1,5 @@
 \chapter{Modello FSP e proprietà di correttezza}
 \label{chap:fsp}
-Il modello della versione multithread è nel file \texttt{nbody.lts}.
-Le proprietà sono scritte in FLTL e verificate con LTSA.
 
 % ======================================================
 %
@@ -30,94 +28,118 @@ I processi e le barriere che condividono sono riportati in \cref{fig:struttura_f
     \node[proc] (w2) at (10.8, -0.6) {WORKER(2)};
     \node[draw, dashed, rounded corners=4pt, fit=(w1)(w2), inner sep=6pt,
       label={[font=\ttfamily\small]below:WORKER\_POOL}] (pool) {};
-    \draw[link] (master) -- node[font=\ttfamily\footnotesize, above] {start, end} (bars);
-    \draw[link] (pool) -- node[font=\ttfamily\footnotesize, above, align=center] {start, phase,\\end} (bars);
+    \draw[link] (master) -- node[font=\ttfamily\footnotesize, above, align=center] {start, end,\\shutdown} (bars);
+    \draw[link] (pool) -- node[font=\ttfamily\footnotesize, above, align=center] {start, phase,\\end, shutdown} (bars);
   \end{tikzpicture}
-  \caption{Struttura del sistema \texttt{SIM} con due worker: sulle linee le barriere condivise.}
+  \caption{Struttura del sistema \texttt{SIM} con due worker: sulle linee le barriere condivise e l'azione \texttt{shutdown}, comune a tutti i processi.}
   \label{fig:struttura_fsp}
 \end{figure}
-
-Il sistema verificato è quello creato dalla loro composizione:
-\begin{lstlisting}[style=fsp]
-||SIM = (MASTER || WORKER_POOL || BARRIERS).
-\end{lstlisting}
 
 % ======================================================
 % 3.1.1 - BARRIERS
 % ======================================================
 \subsection{\texttt{BARRIERS}: Barriere}
-La barriera conta i thread arrivati con \texttt{arrive}; quando ci sono tutti, \texttt{release} li sblocca insieme e il contatore torna a zero:
-\begin{lstlisting}[style=fsp]
-BARRIER(P=1, F=0) = COUNT[0],
-COUNT[c:0..P] =
-    (when (c < P)  arrive[t:F..N_WORKERS] -> COUNT[c+1]
-    |when (c == P) release -> COUNT[0]
-    |when (c == 0) shutdown -> END).
-\end{lstlisting}
+La barriera conta i thread arrivati con \texttt{arrive}; quando ci sono tutti, \texttt{release} li sblocca insieme e il contatore torna a zero (\cref{fig:barriera}).
+Le due varianti differiscono solo per quando è possibile lo \texttt{shutdown}.
 
 \begin{figure}[H]
   \centering
   \begin{tikzpicture}[
-      st/.style={circle, draw, fill=blue!10, minimum size=0.9cm, font=\small},
+      st/.style={circle, draw, fill=blue!10, minimum size=0.8cm, font=\small},
       tr/.style={-{Stealth}, thick},
       lbl/.style={font=\ttfamily\footnotesize}]
-    \node[st, double] (c0) at (0, 0) {0};
-    \node[st] (c1) at (2.4, 0) {1};
-    \node[st] (c2) at (4.8, 0) {2};
-    \node[st] (c3) at (7.2, 0) {3};
-    \node[st, fill=gray!15] (e) at (0, -2) {\scriptsize END};
-    \draw[tr] (c0) -- node[lbl, above] {arrive} (c1);
-    \draw[tr] (c1) -- node[lbl, above] {arrive} (c2);
-    \draw[tr] (c2) -- node[lbl, above] {arrive} (c3);
-    \draw[tr] (c3) to[bend left=35] node[lbl, below] {release} (c0);
-    \draw[tr] (c0) -- node[lbl, left] {shutdown} (e);
+    \foreach \dx/\name/\sd in {0/BARRIER/0, 7.8/STEP\_BARRIER/2} {
+      \begin{scope}[xshift=\dx cm]
+        \node[font=\ttfamily\small] at (3.0, 2.0) {\name};
+        \node[st, double] (c0) at (0, 0) {0};
+        \node[st] (c1) at (2.0, 0) {1};
+        \node[st] (c2) at (4.0, 0) {2};
+        \node[st] (c3) at (6.0, 0) {3};
+        \node[st, fill=gray!15] (e) at (2.0*\sd, -1.7) {\scriptsize END};
+        \draw[tr] (c0) -- node[lbl, below] {arrive} (c1);
+        \draw[tr] (c1) -- node[lbl, below] {arrive} (c2);
+        \draw[tr] (c2) -- node[lbl, below] {arrive} (c3);
+        \draw[tr] (c3) to[bend right=35] node[lbl, above] {release} (c0);
+        \draw[tr] (c\sd) -- node[lbl, right] {shutdown} (e);
+      \end{scope}
+    }
   \end{tikzpicture}
-  \caption{Una barriera per tre thread: il numero nello stato è il contatore \texttt{c}.}
+  \caption{Le due barriere per tre thread (il numero nello stato è il contatore \texttt{c}): \texttt{BARRIER} può terminare solo vuota, \texttt{STEP\_BARRIER} quando mancano solo il master.}
   \label{fig:barriera}
 \end{figure}
 
 Le barriere del modello sono \texttt{start}, \texttt{phase} ed \texttt{end}: \texttt{phase} corrisponde alla \texttt{phaseBarrier} (vedi \cref{sec:design_thread}), mentre \texttt{start} ed \texttt{end} modellano i due attraversamenti della \texttt{stepBarrier}, che avvengono sempre in alternanza.
-Su \texttt{start} il master può anche fare \texttt{shutdown}, che termina tutti i thread e tutte le barriere.
+\texttt{phase} ed \texttt{end} sono istanze di \texttt{BARRIER}, mentre \texttt{start} è un'istanza di \texttt{STEP\_BARRIER}: lo \texttt{shutdown} avviene quando sono arrivati tutti i worker e il master, invece di arrivare anche lui, termina la simulazione.
+Gli \texttt{shutdown} delle tre barriere sono rinominati in un'unica azione, condivisa con master e worker: così lo \texttt{shutdown} del master termina insieme tutti i thread e tutte le barriere.
 
 % ======================================================
 % 3.1.2 - WORKERS
 % ======================================================
 \subsection{\texttt{WORKER\_POOL}: Worker}
 Il worker \texttt{I} gestisce un blocco di corpi.
-Prima calcola le velocità, poi aspetta su \texttt{phase}, poi aggiorna le posizioni e infine aspetta su \texttt{end}:
-\begin{lstlisting}[style=fsp]
-WORKER(I=1) =
-    (start.arrive[I] ->
-        (start.release -> VELOCITY[(I-1)*N_BODIES/N_WORKERS]
-        |shutdown -> END)),
-VELOCITY[b:(I-1)*N_BODIES/N_WORKERS..I*N_BODIES/N_WORKERS] =
-    if (b < I*N_BODIES/N_WORKERS)
-    then (compute_velocity[b] -> VELOCITY[b+1])
-    else (phase.arrive[I] -> phase.release ->
-          POSITION[(I-1)*N_BODIES/N_WORKERS]),
-POSITION[b:(I-1)*N_BODIES/N_WORKERS..I*N_BODIES/N_WORKERS] =
-    if (b < I*N_BODIES/N_WORKERS)
-    then (update_position[b] -> POSITION[b+1])
-    else (end.arrive[I] -> end.release -> WORKER).
-\end{lstlisting}
-Il range di \texttt{b} è limitato al blocco del worker.
-Con \texttt{0..N\_BODIES}, infatti, LTSA dava a ogni worker le azioni di tutti i corpi e il sistema andava in deadlock.
+Prima calcola le velocità, poi aspetta su \texttt{phase}, poi aggiorna le posizioni e infine aspetta su \texttt{end} (\cref{fig:worker_fsp}).
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+      big/.style={draw, rounded corners=3pt, fill=gray!8, minimum height=0.8cm,
+        inner xsep=6pt, font=\ttfamily\small},
+      wt/.style={circle, draw, fill=blue!10, minimum size=0.45cm, inner sep=0pt},
+      tr/.style={-{Stealth}, thick},
+      lp/.style={-{Stealth}, thick},
+      lbl/.style={font=\ttfamily\footnotesize}]
+    \node[big] (w) at (0, 0) {WORKER};
+    \node[wt] (s) at (3.3, 0) {};
+    \node[big] (v) at (7.0, 0) {VELOCITY};
+    \node[wt] (p) at (11.2, 0) {};
+    \node[big] (pos) at (11.2, -2.0) {POSITION};
+    \node[wt] (e) at (3.3, -2.0) {};
+    \node[big, fill=gray!20] (end) at (3.3, 1.6) {END};
+    \draw[tr] (w) -- node[lbl, below] {start.arrive} (s);
+    \draw[tr] (s) -- node[lbl, below] {start.release} (v);
+    \draw[tr] (s) -- node[lbl, right] {shutdown} (end);
+    \draw[lp] (v.north west) ++(0.4, 0) to[out=110, in=70, looseness=2.5] node[lbl, above] {compute\_velocity[b]} ([xshift=-0.4cm]v.north east);
+    \draw[tr] (v) -- node[lbl, below] {phase.arrive} (p);
+    \draw[tr] (p) -- node[lbl, left] {phase.release} (pos);
+    \draw[lp] (pos.south east) ++(-0.4, 0) to[out=-70, in=-110, looseness=2.5] node[lbl, below] {update\_position[b]} ([xshift=0.4cm]pos.south west);
+    \draw[tr] (pos) -- node[lbl, below] {end.arrive} (e);
+    \draw[tr] (e) -| node[lbl, pos=0.75, left] {end.release} (w);
+  \end{tikzpicture}
+  \caption{Il worker \texttt{I}: i cicli scorrono i corpi \texttt{b} del suo blocco, i cerchi sono le attese sulle barriere.}
+  \label{fig:worker_fsp}
+\end{figure}
+Le azioni di ogni worker riguardano solo i corpi del suo blocco.
+Dando a \texttt{b} tutto l'intervallo \texttt{0..N\_BODIES}, infatti, LTSA dava a ogni worker le azioni di tutti i corpi e il sistema andava in deadlock.
 
 % ======================================================
 % 3.1.3 - MASTER
 % ======================================================
 \subsection{\texttt{MASTER}: Master}
-Il master, cioè il thread che chiama \texttt{step()}, esegue \texttt{STEPS} passi e poi termina i worker:
-\begin{lstlisting}[style=fsp]
-MASTER[s:STEP_IDX] =
-    if (s < STEPS)
-    then (start.arrive[MASTER_ID] -> start.release ->
-          end.arrive[MASTER_ID] -> end.release ->
-          next_step -> MASTER[s+1])
-    else (shutdown -> TERMINATED),
-TERMINATED = (terminated -> TERMINATED).
-\end{lstlisting}
-Il ciclo su \texttt{terminated} serve solo perché LTSA non scambi la fine della simulazione per un deadlock.
+Il master, cioè il thread che chiama \texttt{step()}, esegue \texttt{STEPS} passi e poi termina i worker (\cref{fig:master_fsp}).
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+      big/.style={draw, rounded corners=3pt, fill=gray!8, minimum height=0.8cm,
+        inner xsep=6pt, font=\ttfamily\small},
+      wt/.style={circle, draw, fill=blue!10, minimum size=0.45cm, inner sep=0pt},
+      tr/.style={-{Stealth}, thick},
+      lbl/.style={font=\ttfamily\footnotesize}]
+    \node[big] (m) at (0, 0) {MASTER[s]};
+    \node[wt] (a) at (3.7, 0) {};
+    \node[big] (p) at (7.5, 0) {PASSO};
+    \node[wt] (e) at (10.8, 0) {};
+    \node[big, fill=gray!20] (t) at (0, -2.2) {TERMINATED};
+    \draw[tr] (m) -- node[lbl, above] {start.arrive} (a);
+    \draw[tr] (a) -- node[lbl, above] {start.release} (p);
+    \draw[tr] (p) -- node[lbl, above] {end.arrive} (e);
+    \draw[tr] (e) |- node[lbl, pos=0.75, below] {end.release, next\_step (s+1)} ($(m.south)+(0.5,-1.1)$) -- ($(m.south)+(0.5,0)$);
+    \draw[tr] ($(m.south)+(-0.5,0)$) -- node[lbl, left, align=right] {shutdown\\(s = STEPS)} ($(t.north)+(-0.5,0)$);
+    \draw[tr] (t) to[loop right, min distance=8mm] node[lbl, right] {terminated} (t);
+  \end{tikzpicture}
+  \caption{Il master: i cerchi sono le attese su \texttt{start} ed \texttt{end}; finché \texttt{s < STEPS} esegue un passo, poi fa \texttt{shutdown}. Il ciclo su \texttt{terminated} serve solo perché LTSA non scambi la fine della simulazione per un deadlock.}
+  \label{fig:master_fsp}
+\end{figure}
 
 % ======================================================
 %
@@ -127,15 +149,9 @@ Il ciclo su \texttt{terminated} serve solo perché LTSA non scambi la fine della
 \section{Proprietà di correttezza}
 Per scrivere le proprietà servono alcuni fluenti, cioè condizioni che diventano vere o false in base alle azioni.
 Un passo inizia con \texttt{start.release}, che riporta a falso i fluenti dei corpi:
-\begin{lstlisting}[style=fsp, basicstyle=\ttfamily\footnotesize]
-fluent VELOCITY_DONE[b:BODIES] = <compute_velocity[b], start.release>
-fluent POSITION_DONE[b:BODIES] = <update_position[b], start.release>
-fluent STEP_RUNNING = <start.release, end.release>
-\end{lstlisting}
 \begin{description}
-  \item[\texttt{VELOCITY\_DONE[b]}] la velocità del corpo \texttt{b} è già stata calcolata in questo passo;
-  \item[\texttt{POSITION\_DONE[b]}] la posizione del corpo \texttt{b} è già stata aggiornata in questo passo;
-  \item[\texttt{STEP\_RUNNING}] un passo è in corso.
+  \item[\texttt{VELOCITY\_DONE[b]}] diventa vero con \texttt{compute\_velocity[b]}: la velocità del corpo \texttt{b} è già stata calcolata in questo passo;
+  \item[\texttt{POSITION\_DONE[b]}] diventa vero con \texttt{update\_position[b]}: la posizione del corpo \texttt{b} è già stata aggiornata in questo passo.
 \end{description}
 
 % ======================================================
@@ -146,13 +162,21 @@ Le proprietà di safety dicono che non succede mai niente di sbagliato.
 Gli indici \texttt{b} e \texttt{c} variano su tutti i corpi.
 \begin{description}
   \item[\texttt{CONSISTENT\_READ}] le velocità si calcolano con le posizioni del passo precedente:
-    \[\Box\,(\texttt{compute\_velocity[b]} \Rightarrow \textstyle\bigwedge_{c} \neg\texttt{POSITION\_DONE[c]})\]
+    \begin{equation}
+      \Box\,(\texttt{compute\_velocity[b]} \Rightarrow \textstyle\bigwedge_{c} \neg\texttt{POSITION\_DONE[c]})
+    \end{equation}
   \item[\texttt{PHASE\_SEPARATION}] le posizioni si aggiornano solo dopo tutte le velocità:
-    \[\Box\,(\texttt{update\_position[b]} \Rightarrow \textstyle\bigwedge_{c} \texttt{VELOCITY\_DONE[c]})\]
+    \begin{equation}
+      \Box\,(\texttt{update\_position[b]} \Rightarrow \textstyle\bigwedge_{c} \texttt{VELOCITY\_DONE[c]})
+    \end{equation}
   \item[\texttt{ONCE\_PER\_STEP}] ogni corpo si aggiorna una sola volta per passo:
-    \[\Box\,(\texttt{update\_position[b]} \Rightarrow \mathsf{X}\,(\neg\texttt{update\_position[b]}\ \mathsf{W}\ \texttt{start.release}))\]
+    \begin{equation}
+      \Box\,(\texttt{update\_position[b]} \Rightarrow \mathsf{X}\,(\neg\texttt{update\_position[b]}\ \mathsf{W}\ \texttt{start.release}))
+    \end{equation}
   \item[\texttt{CONSISTENT\_STATE}] il master legge lo stato solo a passo finito:
-    \[\Box\,(\texttt{next\_step} \Rightarrow (\neg\texttt{STEP\_RUNNING} \land \textstyle\bigwedge_{b} \texttt{POSITION\_DONE[b]}))\]
+    \begin{equation}
+      \Box\,(\texttt{next\_step} \Rightarrow \textstyle\bigwedge_{b} \texttt{POSITION\_DONE[b]})
+    \end{equation}
 \end{description}
 
 % ======================================================
@@ -163,9 +187,15 @@ Le proprietà di progress dicono che prima o poi succede qualcosa di buono.
 Il sistema termina dopo \texttt{STEPS} passi, quindi il controllo di progress standard di LTSA non ha senso: si usano invece queste proprietà di liveness.
 \begin{description}
   \item[\texttt{STEP\_COMPLETION}] ogni passo iniziato finisce:
-    \[\Box\,(\texttt{start.release} \Rightarrow \Diamond\,\texttt{next\_step})\]
+    \begin{equation}
+      \Box\,(\texttt{start.release} \Rightarrow \Diamond\,\texttt{next\_step})
+    \end{equation}
   \item[\texttt{BODY\_PROGRESS}] in ogni passo ogni corpo viene aggiornato:
-    \[\Box\,(\texttt{start.release} \Rightarrow \Diamond\,\texttt{update\_position[b]})\]
+    \begin{equation}
+      \Box\,(\texttt{start.release} \Rightarrow \Diamond\,\texttt{update\_position[b]})
+    \end{equation}
   \item[\texttt{SIM\_TERMINATION}] la simulazione termina:
-    \[\Diamond\,\texttt{terminated}\]
+    \begin{equation}
+      \Diamond\,\texttt{terminated}
+    \end{equation}
 \end{description}

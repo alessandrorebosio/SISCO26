@@ -1,183 +1,193 @@
 \chapter{Test e verifica}
+I test di prestazioni sono eseguiti senza GUI su un Apple M2 con 8 core, 4 ad alte prestazioni (\emph{performance core}) e 4 a basso consumo (\emph{efficiency core}), con Java 21; ogni misura comprende 100 passi a partire dagli stessi corpi iniziali.
+Nel seguito $N$ è il numero di corpi, $p$ il numero di thread, $T_{\text{seq}}$ il tempo della versione sequenziale e $T_p$ quello di una versione concorrente con $p$ thread.
 
 % ======================================================
 %
-% 4.1 - PERFORMANCE TEST
+% 4.1 - SEQUENTIAL COMPARISON
 %
 % ======================================================
-\section{Test di performance}
+\section{Confronto con la versione sequenziale}
+\label{sec:confronto}
+Per misurare quanto una versione concorrente è più veloce di quella sequenziale si usa lo \textbf{speedup}:
 
-% ======================================================
-% 4.1.1 - METHODOLOGY
-% ======================================================
-\subsection{Ambiente e metodologia}
-I test sono stati eseguiti su un Apple M2 con 8 core, 4 ad alte prestazioni (\emph{performance core}) e 4 a basso consumo (\emph{efficiency core}), con Java 21.
+\begin{equation}
+  S(p) = \frac{T_{\text{seq}}}{T_p}
+  \label{eq:speedup}
+\end{equation}
 
-Ogni misura comprende $M = 100$ passi, senza GUI, partendo dagli stessi corpi iniziali.
-Per valutare le prestazioni delle versioni concorrenti rispetto all'esecuzione sequenziale si utilizzano due metriche fondamentali:
-\begin{itemize}
-  \item \textbf{Speedup ($S$)}: il rapporto tra il tempo di esecuzione sequenziale e quello parallelo con $N$ unità di elaborazione:
-  \[
-    S = \frac{T_{\text{seq}}}{T_{\text{par}}}
-  \]
-  \item \textbf{Efficienza ($E$)}: Indica la frazione di capacità computazionale effettivamente sfruttata su ciascun core:
-  \[
-    E = \frac{S}{N}
-  \]
-\end{itemize}
-
-Il massimo speedup ottenibile parallelizzando un programma è vincolato dalla Legge di Amdahl:
-\[
-  S_{\max}(N) = \frac{1}{(1 - P) + \frac{P}{N}}
-\]
-dove $P \in [0, 1]$ rappresenta la frazione parallelizzabile dell'algoritmo e $(1 - P)$ la componente sequenziale non parallelizzabile.
-
-% ======================================================
-% 4.1.2 - SEQUENTIAL COMPARISON
-% ======================================================
-\subsection{Confronto con la versione sequenziale}
-In \cref{tab:confronto} sono riportati i tempi al variare del numero di corpi $N$, con 8 thread.
+In \cref{tab:confronto} sono riportati i tempi al variare del numero di corpi, con $p = 8$ thread.
 
 \begin{table}[H]
-  \centering
+  \centering\small
   \begin{tabular}{rrrrrr}
     \toprule
-    $N$ & Sequenziale & Thread & Executor & $S$ thread & $S$ executor \\
+    $N$ & Seq. (ms) & Thread (ms) & Executor (ms) & $S$ thread & $S$ executor \\
     \midrule
-    500    & 37 ms    & 23 ms    & 33 ms    & 1,61 & 1,11 \\
-    1\,000 & 176 ms   & 60 ms    & 95 ms    & 2,91 & 1,85 \\
-    2\,000 & 641 ms   & 240 ms   & 261 ms   & 2,67 & 2,45 \\
-    5\,000 & 3\,997 ms & 1\,231 ms & 1\,185 ms & 3,25 & 3,37 \\
+    500    & 37    & 23    & 33    & 1,61 & 1,11 \\
+    1\,000 & 176   & 60    & 95    & 2,91 & 1,85 \\
+    2\,000 & 641   & 240   & 261   & 2,67 & 2,45 \\
+    5\,000 & 3\,997 & 1\,393 & 1\,367 & 2,87 & 2,92 \\
     \bottomrule
   \end{tabular}
   \caption{Tempo di 100 passi al variare del numero di corpi, con 8 thread.}
   \label{tab:confronto}
 \end{table}
 
-Entrambe le versioni concorrenti sono più veloci di quella sequenziale, e il vantaggio cresce con $N$: il calcolo cresce come $N^2$, mentre il costo della sincronizzazione resta costante.
+Entrambe le versioni concorrenti sono più veloci di quella sequenziale, e il vantaggio cresce con $N$ (\cref{fig:speedup_n}): il calcolo di un passo cresce come $N^2$, mentre il costo della sincronizzazione resta costante.
 Con pochi corpi l'Executor è più lento, perché i suoi $2N$ task per passo svolgono poco lavoro ciascuno; con $N = 5\,000$ le due versioni si equivalgono.
 
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[x=2.2cm, y=0.4cm]
+    \foreach \y in {1,2,3}
+      \draw[gray!25] (0.6, \y) -- (4.4, \y);
+    \draw[->] (0.6, 0) -- (4.6, 0) node[right, font=\small] {$N$};
+    \draw[->] (0.6, 0) -- (0.6, 3.6) node[right, font=\small] {$S$};
+    \foreach \x/\n in {1/500, 2/1\,000, 3/2\,000, 4/5\,000}
+      \draw (\x, 0) -- (\x, -0.15) node[below, font=\small, inner sep=1pt] {\n};
+    \foreach \y in {0,...,3}
+      \draw (0.6, \y) -- (0.55, \y) node[left, font=\small] {\y};
+    \draw[thick, blue!70!black] plot[mark=*, mark size=1.5pt] coordinates
+      {(1,1.61) (2,2.91) (3,2.67) (4,2.87)};
+    \draw[thick, orange!80!black] plot[mark=*, mark size=1.5pt] coordinates
+      {(1,1.11) (2,1.85) (3,2.45) (4,2.92)};
+    \begin{scope}[shift={(4.7, 2.0)}, font=\small]
+      \draw[thick, blue!70!black] (0, 0) -- (0.18, 0); \fill[blue!70!black] (0.09, 0) circle (1.5pt);
+      \node[anchor=west] at (0.22, 0) {thread};
+      \draw[thick, orange!80!black] (0, -1.4) -- (0.18, -1.4); \fill[orange!80!black] (0.09, -1.4) circle (1.5pt);
+      \node[anchor=west] at (0.22, -1.4) {executor};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Speedup con 8 thread al variare del numero di corpi.}
+  \label{fig:speedup_n}
+\end{figure}
+
 % ======================================================
-% 4.1.3 - SCALABILITY
+%
+% 4.2 - SCALABILITY
+%
 % ======================================================
-\subsection{Scalabilità rispetto al numero di core}
-Con $N = 5\,000$ corpi e da 1 a 8 thread si ottengono i tempi di \cref{tab:scalabilita} e lo speedup di \cref{fig:speedup} ($T_{seq} = 3\,997$ ms).
+\clearpage
+\section{Scalabilità rispetto al numero di core}
+\label{sec:scalabilita}
+Con $N = 5\,000$ corpi ($T_{\text{seq}} = 3\,997$ ms) e da 1 a 8 thread si ottengono i valori di \cref{tab:scalabilita} e lo speedup di \cref{fig:speedup}.
+Per capire quanto bene vengono usati i core si usa l'\textbf{efficienza}, che vale 1 nel caso ideale $S(p) = p$:
+\begin{equation}
+  E(p) = \frac{S(p)}{p}
+  \label{eq:efficienza}
+\end{equation}
 
 \begin{table}[H]
-  \centering
-  \begin{tabular}{rrrrr}
+  \centering\small
+  \begin{tabular}{rrrrrrr}
     \toprule
-    N. thread & Thread & Executor & $S$ thread & $S$ executor \\
+    & \multicolumn{3}{c}{Thread} & \multicolumn{3}{c}{Executor} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    $p$ & $T_p$ (ms) & $S$ & $E$ & $T_p$ (ms) & $S$ & $E$ \\
     \midrule
-    1 & 4\,039 ms & 4\,773 ms & 0,99 & 0,84 \\
-    2 & 2\,239 ms & 2\,693 ms & 1,78 & 1,48 \\
-    3 & 1\,714 ms & 1\,903 ms & 2,33 & 2,10 \\
-    4 & 1\,593 ms & 1\,681 ms & 2,51 & 2,38 \\
-    5 & 1\,578 ms & 1\,536 ms & 2,53 & 2,60 \\
-    6 & 1\,461 ms & 1\,462 ms & 2,74 & 2,73 \\
-    7 & 1\,294 ms & 1\,500 ms & 3,09 & 2,67 \\
-    8 & 1\,393 ms & 1\,367 ms & 2,87 & 2,92 \\
+    1 & 4\,039 & 0,99 & 0,99 & 4\,773 & 0,84 & 0,84 \\
+    2 & 2\,239 & 1,79 & 0,89 & 2\,693 & 1,48 & 0,74 \\
+    3 & 1\,714 & 2,33 & 0,78 & 1\,903 & 2,10 & 0,70 \\
+    4 & 1\,593 & 2,51 & 0,63 & 1\,681 & 2,38 & 0,59 \\
+    5 & 1\,578 & 2,53 & 0,51 & 1\,536 & 2,60 & 0,52 \\
+    6 & 1\,461 & 2,74 & 0,46 & 1\,462 & 2,73 & 0,46 \\
+    7 & 1\,294 & 3,09 & 0,44 & 1\,500 & 2,66 & 0,38 \\
+    8 & 1\,393 & 2,87 & 0,36 & 1\,367 & 2,92 & 0,37 \\
     \bottomrule
   \end{tabular}
-  \caption{Tempo di 100 passi con $N = 5\,000$ corpi, al variare del numero di thread.}
+  \caption{Tempo, speedup ed efficienza con $N = 5\,000$ corpi.}
   \label{tab:scalabilita}
 \end{table}
 
-\begin{figure}[tb]
+\begin{figure}[b]
   \centering
-  \begin{tikzpicture}[x=1.3cm, y=1.1cm]
+  \begin{tikzpicture}[x=1.2cm, y=0.7cm]
     % grid and axes
     \foreach \y in {1,2,3,4}
       \draw[gray!25] (0.6, \y) -- (8.4, \y);
     \draw[->] (0.6, 0) -- (8.6, 0);
-    \node[font=\small] at (4.6, -0.7) {numero di thread};
-    \draw[->] (0.6, 0) -- (0.6, 4.4) node[above, font=\small] {speedup};
+    \node[font=\small] at (4.6, -1.2) {numero di thread $p$};
+    \draw[->] (0.6, 0) -- (0.6, 4.4) node[above, font=\small] {speedup $S(p)$};
     \foreach \x in {1,...,8}
       \draw (\x, 0) -- (\x, -0.08) node[below, font=\small] {\x};
     \foreach \y in {0,...,4}
       \draw (0.6, \y) -- (0.52, \y) node[left, font=\small] {\y};
     % ideal speedup
-    \draw[dashed, gray] (1, 1) -- (4.4, 4.4);
-    \node[gray, font=\small, anchor=west] at (4.4, 4.3) {ideale};
+    \draw[dashed, gray] (1, 1) -- (4.2, 4.2);
+    \node[gray, font=\small, anchor=east] at (3.5, 4.1) {ideale, $S(p) = p$};
     % thread version
     \draw[thick, blue!70!black] plot[mark=*, mark size=1.5pt] coordinates
-      {(1,0.99) (2,1.78) (3,2.33) (4,2.51) (5,2.53) (6,2.74) (7,3.09) (8,2.87)};
+      {(1,0.99) (2,1.79) (3,2.33) (4,2.51) (5,2.53) (6,2.74) (7,3.09) (8,2.87)};
     % executor version
     \draw[thick, orange!80!black] plot[mark=*, mark size=1.5pt] coordinates
-      {(1,0.84) (2,1.48) (3,2.10) (4,2.38) (5,2.60) (6,2.73) (7,2.67) (8,2.92)};
+      {(1,0.84) (2,1.48) (3,2.10) (4,2.38) (5,2.60) (6,2.73) (7,2.66) (8,2.92)};
     % separation between performance and efficiency cores
     \draw[dotted, thick] (4.5, 0) -- (4.5, 4.2);
-    \node[font=\small] at (2.6, 0.35) {performance core};
-    \node[font=\small] at (6.5, 0.35) {efficiency core};
+    \node[font=\small] at (2.6, 0.4) {performance core};
+    \node[font=\small] at (6.5, 0.4) {efficiency core};
     % legend
-    \begin{scope}[shift={(6.0, 1.6)}, font=\small]
+    \begin{scope}[shift={(6.0, 1.8)}, font=\small]
       \draw[thick, blue!70!black] (0, 0) -- (0.4, 0); \fill[blue!70!black] (0.2, 0) circle (1.5pt);
       \node[anchor=west] at (0.5, 0) {thread};
-      \draw[thick, orange!80!black] (0, -0.4) -- (0.4, -0.4); \fill[orange!80!black] (0.2, -0.4) circle (1.5pt);
-      \node[anchor=west] at (0.5, -0.4) {executor};
+      \draw[thick, orange!80!black] (0, -0.5) -- (0.4, -0.5); \fill[orange!80!black] (0.2, -0.5) circle (1.5pt);
+      \node[anchor=west] at (0.5, -0.5) {executor};
     \end{scope}
   \end{tikzpicture}
   \caption{Speedup rispetto alla versione sequenziale, con $N = 5\,000$ corpi.}
   \label{fig:speedup}
 \end{figure}
 
-Con un thread la versione multithread eguaglia quella sequenziale, quindi la barriera costa poco, mentre l'Executor è più lento del 16\% per la gestione dei task.
-Lo speedup cresce rapidamente fino a 4 thread, poi molto più lentamente, fino a circa 3 con 8 thread.
+Con un thread la versione multithread eguaglia la sequenziale, quindi le barriere costano poco, mentre l'Executor paga il 16\% per la gestione dei task.
+Ogni thread in più aggiunge sempre meno speedup, fino a circa 3 con 8 thread, quindi l'efficienza scende da 0,89 a 0,36; con 6--8 thread le misure variano di più tra un'esecuzione e l'altra.
 
-% ======================================================
-% 4.1.4 - DISCUSSION
-% ======================================================
-\subsection{Discussione dei risultati}
-Entrambe le versioni concorrenti migliorano le prestazioni, con uno speedup massimo di circa $3{,}3$ su 8 core.
-Lo speedup resta lontano da quello ideale perché solo 4 core sono ad alte prestazioni: oltre il quarto, i thread finiscono sui core più lenti e, a ogni barriera, tutti attendono il più lento.
-L'Executor ne risente meno, perché assegna i task dinamicamente e i core più veloci ne eseguono di più.
-Con 6--8 thread le misure variano di più, a causa dello scheduling del sistema operativo.
+Il limite teorico allo speedup è dato dalla \textbf{legge di Amdahl}: se solo una frazione $f$ del lavoro è parallelizzabile,
+\begin{equation}
+  S(p) \le \frac{1}{(1 - f) + \frac{f}{p}}
+  \label{eq:amdahl}
+\end{equation}
+La parte sequenziale di un passo (tempo virtuale e barriere) costa $O(1)$ contro $O(N^2)$ del calcolo, quindi $f \approx 1$ e Amdahl ammetterebbe uno speedup quasi lineare.
+Il limite osservato è quindi, probabilmente, dovuto all'hardware: solo 4 core sono ad alte prestazioni, a ogni barriera tutti attendono il thread più lento, e memoria e cache sono condivise.
 
 % ======================================================
 %
-% 4.2 - JAVA PATHFINDER
+% 4.3 - JAVA PATHFINDER
 %
 % ======================================================
 \section{Verifica con Java Pathfinder}
+\label{sec:jpf}
+La versione multithread senza Executor è stata verificata con il model checker \emph{Java Pathfinder} (JPF), che esplora tutti gli interleaving possibili dei thread alla ricerca di deadlock, eccezioni non gestite e race condition.
+Poiché il numero di stati cresce in modo esponenziale con thread, corpi e passi, JPF è applicato a una versione semplificata del programma.
 
 % ======================================================
-% 4.2.1 - SIMPLIFIED VERSION
+% 4.3.1 - SIMPLIFIED VERSION
 % ======================================================
 \subsection{Versione semplificata del programma}
-Poiché Java Pathfinder deve essere eseguito con Java 11 si è reso necessario riadattare il progetto: la versione testata è riportata nella cartella \texttt{nbody/src/jpf}.
-
-\needspace{2\baselineskip}
-Le modifiche principali riguardano:
+La versione verificata, in \texttt{nbody/src/jpf}, mantiene il modello e il controller senza modifiche alla logica di sincronizzazione; cambia solo ciò che JPF non supporta o che renderebbe la ricerca infinita:
 \begin{itemize}
-  \item Rimozione implementazioni della GUI: JPF testa solo il controller e il modello, ovvero l'oggetto dell'assignment;
-  \item Sostituzione dei Java Record con classi normali e switch funzionali con switch classici;
-  \item Rimozione del calcolo del tempo di esecuzione con \texttt{System.nanoTime()}: per JPF i diversi tempi estratti da \texttt{nanoTime} sono diverse situazioni da testare, portando a non terminare mai la verifica.
+  \item è compilata per Java 11, l'ultima versione supportata da JPF: i \emph{record} diventano classi e gli \emph{switch expression} switch classici;
+  \item la GUI è rimossa, perché fuori dall'oggetto della verifica;
+  \item le misure con \texttt{System.nanoTime()} sono rimosse: per JPF ogni valore restituito è uno stato diverso, e la ricerca non terminerebbe.
 \end{itemize}
 
 % ======================================================
-% 4.2.2 - CONFIGURATION
+% 4.3.2 - CONFIGURATION
 % ======================================================
-\subsection{Configurazione di JPF}
-Per l'avvio di JPF sulle classi di test è stato utilizzato Gradle, così da scaricare anche la versione corretta di Java.
-È stato scelto come listener \texttt{gov.nasa.jpf.listener.\allowbreak{}PreciseRaceDetector} in modo da avere la massima precisione sulle eventuali race condition.
-
-Per eseguire JPF sono state create due classi main in Java: una per la versione con thread di sistema (richiesta dall'assignment) e una per la versione sequenziale (per effettuare confronti). È stata quindi esclusa la versione che usa il Java Executor Framework.
-Ogni main istanzia un controller, passando la configurazione da utilizzare e innescando infine l'evento di inizio simulazione.
-Entrambi i test utilizzano 4 corpi e 2 iterazioni; inoltre per la versione concorrente sono utilizzati 2 thread.
-Una configurazione più grande avrebbe fatto esplodere gli stati raggiungibili dal sistema aumentando il tempo richiesto per la verifica senza però portare altro valore aggiunto.
+\subsection{Configurazione}
+JPF è avviato da Gradle (\texttt{./gradlew :jpf:jpfAll}), che scarica anche il JDK 11, con il listener \texttt{gov.nasa.jpf.listener.\allowbreak{}PreciseRaceDetector}, che segnala ogni accesso concorrente non sincronizzato a un campo condiviso.
+Sono verificati due main: \texttt{TestThreads}, la versione multithread richiesta, e \texttt{TestSequential}, come termine di confronto.
+Entrambi creano il controller e avviano la simulazione con 4 corpi e 2 passi, e la versione multithread usa 2 worker: è la configurazione più piccola che esercita entrambe le barriere più volte, mentre una più grande farebbe solo crescere gli stati senza aggiungere comportamenti nuovi.
 
 % ======================================================
-% 4.2.3 - VERIFICATION RESULTS
+% 4.3.3 - VERIFICATION RESULTS
 % ======================================================
 \subsection{Esito della verifica}
-La verifica eseguita su entrambe le versioni, il cui output è riportato nell'Output~\ref{lst:jpf-seq} per il simulatore sequenziale e nell'Output~\ref{lst:jpf-thr} per quello con thread, non riporta errori, escludendo deadlock e race condition per la configurazione considerata.
-
-È inoltre possibile fare alcune considerazioni confrontando l'output delle due versioni:
+Per entrambe le versioni JPF riporta \texttt{no errors detected} (Output~\ref{lst:jpf-seq} e~\ref{lst:jpf-thr}): nella configurazione verificata non ci sono deadlock né race condition, in accordo con le proprietà dimostrate sul modello FSP nel \cref{chap:fsp}.
+Il confronto tra i due output mostra il costo della concorrenza per la verifica:
 \begin{itemize}
-  \item Numero degli stati: il sequenziale, essendo deterministico, ha 1 solo stato analizzato, mentre la versione con thread ne esplora circa 110 mila, raggiungendo 558 stati terminali;
-  \item Profondità albero di ricerca: avendo moltissime scelte possibili per la versione con thread, la profondità massima del suo albero è 311 nodi, mentre quella sequenziale, avendo solo 1 stato, è solamente 1;
-  \item Signal, lock e sharedRef: si nota che i branch effettuati a partire da operazioni di signal, lock e oggetti condivisi sono in numero elevato nella versione concorrente (rispettivamente 2162, 3335 e 89733), mentre praticamente nulli nella versione sequenziale (rispettivamente 0, 1 e 0);
-  \item Tempo e risorse: la verifica sequenziale termina in meno di un secondo, mentre quella concorrente richiede 42 secondi e circa 5,8 milioni di istruzioni, a conferma dell'esplosione dello spazio degli stati dovuta alla concorrenza.
+  \item la versione sequenziale è deterministica: 1 solo stato e profondità 1, verificata in meno di un secondo;
+  \item la versione multithread ha circa 110\,000 stati, 558 stati finali e profondità 311; i punti di scelta nascono soprattutto dagli accessi a oggetti condivisi (89\,733) e, in misura minore, da lock (3\,335) e \texttt{notifyAll} (2\,162);
+  \item servono 42 secondi e circa 5,8 milioni di istruzioni, contro 27\,278: con soli 4 corpi, 2 passi e 2 worker lo spazio degli stati è già esploso.
 \end{itemize}
 
 \needspace{20\baselineskip}

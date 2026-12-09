@@ -1,9 +1,9 @@
 package it.unibo.sisco.lib.core;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -12,6 +12,7 @@ import com.google.common.base.Preconditions;
 
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
+import io.vertx.core.file.FileProps;
 import io.vertx.core.file.FileSystem;
 import it.unibo.sisco.lib.api.PdfFile;
 import it.unibo.sisco.lib.api.PdfInventory;
@@ -63,27 +64,26 @@ public final class VertxPdfScanner implements PdfScanner {
      */
     private Future<List<PdfFile>> scanDirectory(final String dirPath) {
         return fs.readDir(dirPath).compose(entries -> {
-            final List<Future<List<PdfFile>>> futures = new ArrayList<>();
-
-            for (final String path : entries) {
-                final Future<List<PdfFile>> entryFuture = fs.props(path).compose(props -> {
-                    if (props.isDirectory()) {
-                        return scanDirectory(path);
-                    } else if (props.isRegularFile()
-                            && path.toString().toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)) {
-                        return inspectPdfFile(Path.of(path)).map(List::of)
-                                .recover(ignored -> Future.succeededFuture(List.of()));
-                    } else {
-                        return Future.succeededFuture(List.of());
-                    }
-                });
-                futures.add(entryFuture);
-            }
+            final List<Future<List<PdfFile>>> futures = entries.stream()
+                    .map(path -> fs.props(path).compose(props -> inspectEntry(path, props)))
+                    .toList();
 
             return Future.all(futures).map(ignored -> futures.stream()
                     .flatMap(f -> f.result().stream())
                     .toList());
         });
+    }
+
+    private Future<List<PdfFile>> inspectEntry(final String path, final FileProps props) {
+        return Optional.of(props)
+                .filter(FileProps::isDirectory)
+                .map(ignored -> scanDirectory(path))
+                .or(() -> Optional.of(props)
+                        .filter(p -> p.isRegularFile() && path.toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION))
+                        .map(ignored -> inspectPdfFile(Path.of(path))
+                                .map(List::of)
+                                .recover(err -> Future.succeededFuture(List.of()))))
+                .orElseGet(() -> Future.succeededFuture(List.of()));
     }
 
     /**

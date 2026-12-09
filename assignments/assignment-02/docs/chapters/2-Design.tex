@@ -132,7 +132,7 @@ Entrambe le barriere sono istanze di \texttt{MonitorBarrier}, una barriera cicli
 Se un thread viene interrotto o un worker termina, la barriera si rompe e sblocca tutti, così nessuno resta in attesa per sempre.
 Il modello FSP di questo comportamento è nel \cref{chap:fsp}.
 
-Inoltre, il campo generation identifica il ciclo corrente della barriera e viene incrementato ad ogni rilascio completo: consente ai thread in attesa di distinguere tra il normale completamento della barriera, che modifica la generazione, e la rottura della barriera, segnalata dal flag broken.
+Inoltre, il campo \texttt{generation} identifica il ciclo corrente della barriera e viene incrementato ad ogni rilascio completo: consente ai thread in attesa di distinguere tra il normale completamento della barriera, che modifica la generazione, e la rottura della barriera, segnalata dal flag \texttt{broken}.
 
 
 % ======================================================

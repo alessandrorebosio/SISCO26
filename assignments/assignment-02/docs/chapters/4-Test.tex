@@ -9,6 +9,19 @@ Nel seguito $N$ è il numero di corpi, $p$ il numero di thread, $T_{\text{seq}}$
 % ======================================================
 \section{Confronto con la versione sequenziale}
 \label{sec:confronto}
+
+% ======================================================
+% 4.1.1 - RESULT CORRECTNESS
+% ======================================================
+\subsection{Correttezza dei risultati}
+La correttezza è verificata con test JUnit sul modello e sulle tre simulazioni, in \texttt{nbody/src/app/src/test/java/it/unibo/sisco}.
+In particolare, ogni versione concorrente è confrontata con quella sequenziale e deve produrre posizioni e velocità identiche.
+I test sono stati generati con un'IA generativa e risultano tutti soddisfatti.
+
+% ======================================================
+% 4.1.2 - PERFORMANCE
+% ======================================================
+\subsection{Prestazioni}
 Per misurare quanto una versione concorrente è più veloce di quella sequenziale si usa lo \textbf{speedup}:
 
 \begin{equation}
@@ -34,6 +47,7 @@ In \cref{tab:confronto} sono riportati i tempi al variare del numero di corpi, c
   \label{tab:confronto}
 \end{table}
 
+\needspace{2\baselineskip}
 Entrambe le versioni concorrenti sono più veloci di quella sequenziale, e il vantaggio cresce con $N$ (\cref{fig:speedup_n}): il calcolo di un passo cresce come $N^2$, mentre il costo della sincronizzazione resta costante.
 Con pochi corpi l'Executor è più lento, perché i suoi $2N$ task per passo svolgono poco lavoro ciascuno; con $N = 5\,000$ le due versioni si equivalgono.
 
@@ -68,7 +82,6 @@ Con pochi corpi l'Executor è più lento, perché i suoi $2N$ task per passo svo
 % 4.2 - SCALABILITY
 %
 % ======================================================
-\clearpage
 \section{Scalabilità rispetto al numero di core}
 \label{sec:scalabilita}
 Con $N = 5\,000$ corpi ($T_{\text{seq}} = 3\,997$ ms) e da 1 a 8 thread si ottengono i valori di \cref{tab:scalabilita} e lo speedup di \cref{fig:speedup}.
@@ -100,7 +113,7 @@ Per capire quanto bene vengono usati i core si usa l'\textbf{efficienza}, che va
   \label{tab:scalabilita}
 \end{table}
 
-\begin{figure}[b]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[x=1.2cm, y=0.7cm]
     % grid and axes
@@ -151,7 +164,44 @@ Il limite osservato è quindi, probabilmente, dovuto all'hardware: solo 4 core s
 
 % ======================================================
 %
-% 4.3 - JAVA PATHFINDER
+% 4.3 - LTSA VERIFICATION RESULTS
+%
+% ======================================================
+\section{Verifica proprietà con LTSA}
+\label{sec:ltsa}
+Le proprietà LTL descritte nella \cref{sec:proprieta_ltl} sono state verificate con LTSA sul sistema completo \texttt{SIM}, con i seguenti parametri:
+\begin{itemize}
+  \item $N = 6$ corpi, numerati da 0 a 5;
+  \item $p = 2$ worker, che gestiscono un blocco di corpi ciascuno, più il master.
+\end{itemize}
+
+Tutte le proprietà risultano verificate, come mostrato in \cref{tab:risultati_ltsa}: per le proprietà di safety LTSA non ha riportato né errori né deadlock, per quelle di progress nessuna violazione LTL.
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{llrrrl}
+    \toprule
+    Proprietà & Tipo & Stati & Transizioni & Tempo & Esito \\
+    \midrule
+    \texttt{CONSISTENT\_READ}  & safety   & 229    & 474    & 1 ms  & verificata \\
+    \texttt{PHASE\_SEPARATION} & safety   & 229    & 474    & 1 ms  & verificata \\
+    \texttt{ONCE\_PER\_STEP}   & safety   & 229    & 474    & 0 ms  & verificata \\
+    \texttt{CONSISTENT\_STATE} & safety   & 229    & 474    & 3 ms  & verificata \\
+    \texttt{STEP\_COMPLETION}  & progress & 554    & 1\,366 & 2 ms  & verificata \\
+    \texttt{BODY\_PROGRESS}    & progress & 2\,378 & 5\,881 & 15 ms & verificata \\
+    \texttt{SIM\_TERMINATION}  & progress & 230    & 704    & 2 ms  & verificata \\
+    \bottomrule
+  \end{tabular}
+  \caption{Risultati della verifica con LTSA ($N = 6$, 2 worker).}
+  \label{tab:risultati_ltsa}
+\end{table}
+
+Insieme ai risultati di JPF (\cref{sec:jpf}), le verifiche mostrano che il modello è privo di deadlock e rispetta le proprietà richieste nella configurazione analizzata.
+
+
+% ======================================================
+%
+% 4.4 - JAVA PATHFINDER
 %
 % ======================================================
 \section{Verifica con Java Pathfinder}
@@ -160,7 +210,7 @@ La versione multithread senza Executor è stata verificata con il model checker 
 Poiché il numero di stati cresce in modo esponenziale con thread, corpi e passi, JPF è applicato a una versione semplificata del programma.
 
 % ======================================================
-% 4.3.1 - SIMPLIFIED VERSION
+% 4.4.1 - SIMPLIFIED VERSION
 % ======================================================
 \subsection{Versione semplificata del programma}
 La versione verificata, in \texttt{nbody/src/jpf}, mantiene il modello e il controller senza modifiche alla logica di sincronizzazione; cambia solo ciò che JPF non supporta o che renderebbe la ricerca infinita:
@@ -171,7 +221,7 @@ La versione verificata, in \texttt{nbody/src/jpf}, mantiene il modello e il cont
 \end{itemize}
 
 % ======================================================
-% 4.3.2 - CONFIGURATION
+% 4.4.2 - CONFIGURATION
 % ======================================================
 \subsection{Configurazione}
 JPF è avviato da Gradle (\texttt{./gradlew :jpf:jpfAll}), che scarica anche il JDK 11, con il listener \texttt{gov.nasa.jpf.listener.\allowbreak{}PreciseRaceDetector}, che segnala ogni accesso concorrente non sincronizzato a un campo condiviso.
@@ -179,7 +229,7 @@ Sono verificati due main: \texttt{TestThreads}, la versione multithread richiest
 Entrambi creano il controller e avviano la simulazione con 4 corpi e 2 passi, e la versione multithread usa 2 worker: è la configurazione più piccola che esercita entrambe le barriere più volte, mentre una più grande farebbe solo crescere gli stati senza aggiungere comportamenti nuovi.
 
 % ======================================================
-% 4.3.3 - VERIFICATION RESULTS
+% 4.4.3 - VERIFICATION RESULTS
 % ======================================================
 \subsection{Esito della verifica}
 Per entrambe le versioni JPF riporta \texttt{no errors detected} (Output~\ref{lst:jpf-seq} e~\ref{lst:jpf-thr}): nella configurazione verificata non ci sono deadlock né race condition, in accordo con le proprietà dimostrate sul modello FSP nel \cref{chap:fsp}.
@@ -190,7 +240,7 @@ Il confronto tra i due output mostra il costo della concorrenza per la verifica:
   \item servono 42 secondi e circa 5,8 milioni di istruzioni, contro 27\,278: con soli 4 corpi, 2 passi e 2 worker lo spazio degli stati è già esploso.
 \end{itemize}
 
-\needspace{20\baselineskip}
+\needspace{22\baselineskip}
 \begin{lstlisting}[style=jpf, caption={Output di JPF per \texttt{TestSequential}}, label={lst:jpf-seq}]
 JavaPathfinder core system v8.0 (rev c517709377c52fc91f04544fa8e3c2eaed9b3341) - (C) 2005-2014 United States Government. All rights reserved.
 ====================================================== system under test

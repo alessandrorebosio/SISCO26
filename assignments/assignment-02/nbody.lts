@@ -15,10 +15,10 @@
 	+--------------------------------------+
 */
 // Simulation configuration
-const N_BODIES	= 5000									// Number of bodies
-const STEPS		= 100									// Number of simulation steps
+const N_BODIES	= 6									// Number of bodies
+const STEPS		= 2									// Number of simulation steps
 // Thread configuration
-const N_WORKERS	= 9									// Number of worker threads, e.g. one per core
+const N_WORKERS	= 2									// Number of worker threads, e.g. one per core
 const MASTER_ID	= 0									// Identifier of the master thread, i.e. the one that calls step()
 
 /*

@@ -69,13 +69,14 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
     @Override
     public CompletableFuture<PdfInventory> getPdfInventory(final Path directory) {
         Preconditions.checkNotNull(directory, "directory must not be null");
-        return CompletableFuture.supplyAsync(() -> new PdfInventory(scan(directory)), Thread::startVirtualThread);
+        final Path root = directory.toAbsolutePath().normalize();
+        return CompletableFuture.supplyAsync(() -> new PdfInventory(scan(root)), Thread::startVirtualThread);
     }
 
     /**
      * Finds the PDF files of the tree and reads them in parallel, one virtual
-     * thread each. Every read is started before waiting for the first one; closing
-     * the executor waits for all of them.
+     * thread each. Every read is started before waiting for the first one, then
+     * {@code join} waits for each of them in turn.
      *
      * @param directory the root of the tree
      * @return the PDF files that could be read

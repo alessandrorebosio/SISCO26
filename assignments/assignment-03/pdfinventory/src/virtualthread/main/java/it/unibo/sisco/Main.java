@@ -1,7 +1,9 @@
 package it.unibo.sisco;
 
 import java.nio.file.Path;
+import java.util.concurrent.CompletionException;
 
+import it.unibo.sisco.lib.api.PdfInventory;
 import it.unibo.sisco.lib.api.PdfScanner;
 import it.unibo.sisco.lib.core.VirtualThreadsPdfScanner;
 
@@ -33,17 +35,16 @@ public final class Main {
         final int maxOpenFiles = args.length > 1 ? Integer.parseInt(args[1]) : DEFAULT_MAX_OPEN_FILES;
         final PdfScanner scanner = new VirtualThreadsPdfScanner(maxOpenFiles);
 
-        scanner.getPdfInventory(directory)
-                .thenAccept(inventory -> {
-                    System.out.println("Found " + inventory.files().size() + " PDF files:");
-                    inventory.files().forEach(pdf ->
-                        System.out.printf("%5s  %-100s  %s%n", pdf.pages(), pdf.name(), pdf.path().getParent()));
-                })
-                .exceptionally(error -> {
-                    final Throwable cause = error.getCause() != null ? error.getCause() : error;
-                    System.err.println("Error while scanning directory: " + cause.getMessage());
-                    return null;
-                })
-                .join();
+        final PdfInventory inventory;
+        try {
+            inventory = scanner.getPdfInventory(directory).join();
+        } catch (final CompletionException e) {
+            final Throwable cause = e.getCause() != null ? e.getCause() : e;
+            System.err.println("Error while scanning directory: " + cause.getMessage());
+            return;
+        }
+        System.out.println("Found " + inventory.files().size() + " PDF files:");
+        inventory.files().forEach(pdf ->
+            System.out.printf("%5s  %-100s  %s%n", pdf.pages(), pdf.name(), pdf.path().getParent()));
     }
 }

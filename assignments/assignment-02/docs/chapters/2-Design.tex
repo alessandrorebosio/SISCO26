@@ -8,7 +8,7 @@
 \section{Architettura generale}
 Il progetto adotta il pattern \emph{Model-View-Controller} (illustrato in \cref{fig:uml_mvc}):
 la logica fisica del modello è astratta nell'interfaccia \texttt{NBodySimulation}, utilizzata dal controller per eseguire la simulazione e mostrarne i risultati tramite interfaccia.
-Questo ci permette di poter mostrare le varie implementazioni di calcolo richieste sia su interfaccia grafica che a riga di comando.
+Questo ci permette di mostrare le varie implementazioni di calcolo richieste sia su interfaccia grafica che a riga di comando.
 
 \begin{figure}[ht]
     \centering
@@ -148,9 +148,7 @@ Il master, cioè il thread che chiama \texttt{step()}, li coordina con due barri
 \subsection{Implementazione delle barriere: \texttt{MonitorBarrier}}
 Entrambe le barriere sono istanze di \texttt{MonitorBarrier}, una barriera ciclica implementata come monitor (metodi \texttt{synchronized}, \texttt{wait()} in un ciclo \texttt{while} e \texttt{notifyAll()}): l'ultimo thread che arriva sblocca gli altri e incrementa il contatore \texttt{generation}, che riporta la barriera allo stato iniziale per il passo successivo.
 Se un thread viene interrotto o un worker termina, la barriera si rompe (flag \texttt{broken}) e sblocca tutti: confrontando \texttt{generation} e \texttt{broken}, chi era in attesa distingue un rilascio normale da una rottura.
-Il modello FSP che descrive questo comportamento è riportato nel \cref{chap:fsp}.
-
-Inoltre, il campo \texttt{generation} viene incrementato a ogni rilascio completo: così un thread risvegliato capisce se la barriera è stata superata (generazione cambiata) o rotta (flag \texttt{broken}).
+Il modello FSP della sincronizzazione, in cui non consideriamo interruzioni e rottura della barriera, è riportato nel \cref{chap:fsp}.
 
 % ======================================================
 %
@@ -161,7 +159,7 @@ Inoltre, il campo \texttt{generation} viene incrementato a ogni rilascio complet
 \label{sec:design_executor}
 Questa versione usa un \emph{fixed thread pool}, creato una volta e riusato per tutti i passi, con il numero di thread scelto dall'utente.
 A ogni passo il master sottomette con \texttt{invokeAll()} un task \texttt{updateVelocity(b)} per ogni corpo e poi, allo stesso modo, i task \texttt{updatePosition(b)} (\cref{fig:passo_executor}).
-\texttt{invokeAll()} ritorna solo quando tutti i task sono completati, quindi fa da barriera tra le fasi e a fine passo senza scrivere codice di sincronizzazione: i task verrano poi allocati sui thread in maniera a noi trasparente dalla JVM.
+\texttt{invokeAll()}, ritornando il flusso d'esecuzione solo quando tutti i task sono completati, fa da barriera tra le due fasi e di fine passo senza scrivere codice di sincronizzazione: i task verranno poi allocati sui thread in maniera a noi trasparente dall'Executor Framework.
 A fine simulazione \texttt{close()} chiude il pool con \texttt{shutdownNow()}.
 
 \begin{figure}[H]
@@ -181,9 +179,9 @@ A fine simulazione \texttt{close()} chiude il pool con \texttt{shutdownNow()}.
     \draw[wait] (0, 0) -- (8.6, 0);
     \draw[upd] (8.7, -0.25) rectangle (10.3, 0.25);
     % pool threads: one small task per body, taken from the queue when free
-    \foreach \y/\a/\b in {-1/0.1/1.4, -1/1.45/2.9, -1/2.95/4.05, -1/4.1/5.1,
-                          -2/0.1/1.7, -2/1.75/3.0, -2/3.05/4.95,
-                          -3/0.1/1.2, -3/1.25/2.6, -3/2.65/3.85, -3/3.9/5.0}
+    \foreach \y/\a/\b in {-1/0.1/1.7, -1/1.75/3.4, -1/3.45/5.1,
+                          -2/0.1/1.8, -2/1.85/3.3, -2/3.35/4.95,
+                          -3/0.1/1.5, -3/1.55/3.3, -3/3.35/5.0}
       \draw[vel] (\a, \y-0.25) rectangle (\b, \y+0.25);
     \foreach \y/\a/\b in {-1/5.3/6.2, -1/6.25/7.3, -1/7.35/8.3,
                           -2/5.3/6.6, -2/6.65/7.6, -2/7.65/8.5,

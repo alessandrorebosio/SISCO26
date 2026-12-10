@@ -29,7 +29,7 @@ La prima fase è la più pesante, ed è quella che conviene parallelizzare.
 \subsection{Decomposizione del lavoro}
 Dal momento che nella prima fase l'aggiornamento delle velocità dei corpi al tempo $t$ tiene conto delle posizioni di tutti i corpi al tempo $t - 1$, il calcolo per ogni corpo all'istante $t$ può essere eseguito in parallelo agli altri.
 
-Ottenute le nuove velocità al tempo $t$, ogni corpo la utilizza per calcolare la sua nuova posizione, rendendo quindi parallelizzabile anche la seconda fase.
+Ottenute le nuove velocità al tempo $t$, ogni corpo utilizza la propria per calcolare la sua nuova posizione, rendendo quindi parallelizzabile anche la seconda fase.
 
 Poiché ogni fase dipende dai risultati di quella precedente, è necessario che siano eseguite in sequenza.
 
@@ -44,7 +44,7 @@ I dati condivisi tra i worker sono quindi i corpi, che contengono le informazion
   \item nella seconda fase ogni worker legge e scrive solo il \textbf{proprio} corpo.
 \end{itemize}
 Poiché ogni corpo viene modificato da un solo thread non serve una politica di mutua esclusione.
-Bisogna però fare attenzione a \emph{quando} si scrive, ponendo particolare attenzione alla sincronizzazione tra le fasi.
+Bisogna però porre attenzione a \emph{quando} si scrive, in particolare alla sincronizzazione tra le fasi.
 
 % ======================================================
 % 1.2.3 - SYNCHRONIZATION BETWEEN PHASES

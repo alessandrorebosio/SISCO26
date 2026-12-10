@@ -64,7 +64,7 @@ Le due varianti differiscono solo per quando è possibile lo \texttt{shutdown}.
       \end{scope}
     }
   \end{tikzpicture}
-  \caption{Le due barriere per tre thread (il numero nello stato è il contatore \texttt{c}): \texttt{BARRIER} può terminare solo vuota, \texttt{STEP\_BARRIER} quando mancano solo il master.}
+  \caption{Le due barriere per tre thread (il numero nello stato è il contatore \texttt{c}): \texttt{BARRIER} può terminare solo vuota, \texttt{STEP\_BARRIER} quando manca solo il master.}
   \label{fig:barriera}
 \end{figure}
 
@@ -149,7 +149,7 @@ Il master, cioè il thread che chiama \texttt{step()}, esegue \texttt{STEPS} pas
 \section{Proprietà di correttezza}
 \label{sec:proprieta_ltl}
 Per scrivere le proprietà servono alcuni fluenti, cioè condizioni che diventano vere o false in base alle azioni.
-Un passo inizia con \texttt{start.release}, che riporta a falso i fluenti dei corpi:
+Un passo inizia con \texttt{start.release}, riportando a falso i fluenti dei corpi:
 \begin{description}
   \item[\texttt{VELOCITY\_DONE[b]}] diventa vero con \texttt{compute\_velocity[b]}: la velocità del corpo \texttt{b} è già stata calcolata in questo passo;
   \item[\texttt{POSITION\_DONE[b]}] diventa vero con \texttt{update\_position[b]}: la posizione del corpo \texttt{b} è già stata aggiornata in questo passo.
@@ -159,8 +159,8 @@ Un passo inizia con \texttt{start.release}, che riporta a falso i fluenti dei co
 % 3.2.1 - SAFETY PROPERTIES
 % ======================================================
 \subsection{Proprietà di Safety}
-Le proprietà di safety dicono che non succede mai niente di sbagliato.
-Gli indici \texttt{b} e \texttt{c} variano su tutti i corpi.
+Una proprietà di safety stabilisce che il programma non raggiunge mai, in nessuna esecuzione, uno stato indesiderato.
+Si tenga conto che gli indici \texttt{b} e \texttt{c} variano su tutti i corpi.
 \begin{description}
   \item[\texttt{CONSISTENT\_READ}] le velocità si calcolano con le posizioni del passo precedente:
     \begin{equation}
@@ -184,8 +184,8 @@ Gli indici \texttt{b} e \texttt{c} variano su tutti i corpi.
 % 3.2.2 - PROGRESS PROPERTIES
 % ======================================================
 \subsection{Proprietà di Progress}
-Le proprietà di progress dicono che prima o poi succede qualcosa di buono.
-Il sistema termina dopo \texttt{STEPS} passi, quindi il controllo di progress standard di LTSA non ha senso: si usano invece queste proprietà di liveness.
+Le proprietà di progress affermano che, prima o poi, qualcosa di buono accade.
+Il sistema termina dopo \texttt{STEPS} passi, quindi il controllo di progress standard di LTSA non è adatto al caso: si usano invece le seguenti proprietà di liveness.
 \begin{description}
   \item[\texttt{STEP\_COMPLETION}] ogni passo iniziato finisce:
     \begin{equation}

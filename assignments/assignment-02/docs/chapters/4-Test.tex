@@ -1,5 +1,5 @@
 \chapter{Test e verifica}
-I test di prestazioni sono eseguiti senza GUI su un Apple M2 con 8 core, 4 ad alte prestazioni (\emph{performance core}) e 4 a basso consumo (\emph{efficiency core}), con Java 21; ogni misura comprende 100 passi a partire dagli stessi corpi iniziali.
+I test di prestazioni sono eseguiti senza GUI su un Apple M2 con 8 core, di cui 4 ad alte prestazioni (\emph{performance core}) e 4 a basso consumo (\emph{efficiency core}), con Java 21; ogni misura comprende 100 passi a partire dagli stessi corpi iniziali.
 Nel seguito $N$ è il numero di corpi, $p$ il numero di thread, $T_{\text{seq}}$ il tempo della versione sequenziale e $T_p$ quello di una versione concorrente con $p$ thread.
 
 % ======================================================
@@ -14,9 +14,9 @@ Nel seguito $N$ è il numero di corpi, $p$ il numero di thread, $T_{\text{seq}}$
 % 4.1.1 - RESULT CORRECTNESS
 % ======================================================
 \subsection{Correttezza dei risultati}
-La correttezza è verificata con test JUnit sul modello e sulle tre simulazioni, in \texttt{nbody/src/app/src/test/java/it/unibo/sisco}.
+La correttezza dei calcoli è verificata con test JUnit sul modello e sulle tre simulazioni, in \texttt{nbody/src/app/src/test/java/it/unibo/sisco}.
 In particolare, ogni versione concorrente è confrontata con quella sequenziale e deve produrre posizioni e velocità identiche.
-I test sono stati generati con un'IA generativa e risultano tutti soddisfatti.
+I test sono stati generati con un'IA generativa, revisionati dai membri del gruppo ed eseguiti tramite Gradle: sono stati tutti superati.
 
 % ======================================================
 % 4.1.2 - PERFORMANCE
@@ -49,7 +49,7 @@ In \cref{tab:confronto} sono riportati i tempi al variare del numero di corpi, c
 
 \needspace{2\baselineskip}
 Entrambe le versioni concorrenti sono più veloci di quella sequenziale, e il vantaggio cresce con $N$ (\cref{fig:speedup_n}): il calcolo di un passo cresce come $N^2$, mentre il costo della sincronizzazione resta costante.
-Con pochi corpi l'Executor è più lento, perché i suoi $2N$ task per passo svolgono poco lavoro ciascuno; con $N = 5\,000$ le due versioni si equivalgono.
+Con pochi corpi l'Executor è più lento perché il costo di gestire i $2N$ task pesa di più del lavoro che svolgono; con $N = 5\,000$ le due versioni si equivalgono.
 
 \begin{figure}[H]
   \centering
@@ -151,8 +151,8 @@ Per capire quanto bene vengono usati i core si usa l'\textbf{efficienza}, che va
   \label{fig:speedup}
 \end{figure}
 
-Con un thread la versione multithread eguaglia la sequenziale, quindi le barriere costano poco, mentre l'Executor paga il 16\% per la gestione dei task.
-Ogni thread in più aggiunge sempre meno speedup, fino a circa 3 con 8 thread, quindi l'efficienza scende da 0,89 a 0,36; con 6--8 thread le misure variano di più tra un'esecuzione e l'altra.
+Con un thread la versione multithread eguaglia la sequenziale, quindi le barriere costano poco, mentre l'Executor impiega circa il 19\% in più per la gestione dei task.
+In generale ogni thread aggiunto porta un guadagno via via minore, e con 8 thread lo speedup è circa 3; l'efficienza della versione multithread scende da 0,89 ($p = 2$) a 0,36; con 6--8 thread le misure variano di più tra un'esecuzione e l'altra.
 
 Il limite teorico allo speedup è dato dalla \textbf{legge di Amdahl}: se solo una frazione $f$ del lavoro è parallelizzabile,
 \begin{equation}
@@ -196,7 +196,7 @@ Tutte le proprietà risultano verificate, come mostrato in \cref{tab:risultati_l
   \label{tab:risultati_ltsa}
 \end{table}
 
-Insieme ai risultati di JPF (\cref{sec:jpf}), le verifiche mostrano che il modello è privo di deadlock e rispetta le proprietà richieste nella configurazione analizzata.
+Le verifiche mostrano che il modello è privo di deadlock e rispetta le proprietà richieste nella configurazione analizzata.
 
 
 % ======================================================
@@ -226,17 +226,17 @@ La versione verificata, in \texttt{nbody/src/jpf}, mantiene il modello e il cont
 \subsection{Configurazione}
 JPF è avviato da Gradle (\texttt{./gradlew :jpf:jpfAll}), che scarica anche il JDK 11, con il listener \texttt{gov.nasa.jpf.listener.\allowbreak{}PreciseRaceDetector}, che segnala ogni accesso concorrente non sincronizzato a un campo condiviso.
 Sono verificati due main: \texttt{TestThreads}, la versione multithread richiesta, e \texttt{TestSequential}, come termine di confronto.
-Entrambi creano il controller e avviano la simulazione con 4 corpi e 2 passi, e la versione multithread usa 2 worker: è la configurazione più piccola che esercita entrambe le barriere più volte, mentre una più grande farebbe solo crescere gli stati senza aggiungere comportamenti nuovi.
+Entrambi creano il controller e avviano la simulazione con 4 corpi e 2 passi, e la versione multithread usa 2 worker: è una configurazione piccola ma che fa comunque uso di entrambe le barriere più volte, mentre una più grande farebbe solo crescere gli stati senza aggiungere nuovi comportamenti da verificare.
 
 % ======================================================
 % 4.4.3 - VERIFICATION RESULTS
 % ======================================================
 \subsection{Esito della verifica}
-Per entrambe le versioni JPF riporta \texttt{no errors detected} (Output~\ref{lst:jpf-seq} e~\ref{lst:jpf-thr}): nella configurazione verificata non ci sono deadlock né race condition, in accordo con le proprietà dimostrate sul modello FSP nel \cref{chap:fsp}.
+Per entrambe le versioni JPF riporta \texttt{no errors detected} (Output~\ref{lst:jpf-seq} e~\ref{lst:jpf-thr}): nella configurazione verificata non ci sono deadlock né race condition, in accordo con le proprietà verificate sul modello FSP alla \cref{sec:ltsa}.
 Il confronto tra i due output mostra il costo della concorrenza per la verifica:
 \begin{itemize}
   \item la versione sequenziale è deterministica: 1 solo stato e profondità 1, verificata in meno di un secondo;
-  \item la versione multithread ha circa 110\,000 stati, 558 stati finali e profondità 311; i punti di scelta nascono soprattutto dagli accessi a oggetti condivisi (89\,733) e, in misura minore, da lock (3\,335) e \texttt{notifyAll} (2\,162);
+  \item la versione multithread ha circa 110\,000 stati, 558 stati finali e profondità 311; i punti di scelta nascono soprattutto dagli accessi a oggetti condivisi (89\,733), e, in misura minore, da \texttt{reschedule} (14\,193), lock (3\,335) e notifiche (2\,162);
   \item servono 42 secondi e circa 5,8 milioni di istruzioni, contro 27\,278: con soli 4 corpi, 2 passi e 2 worker lo spazio degli stati è già esploso.
 \end{itemize}
 

@@ -12,7 +12,7 @@ Questo ci permette di poter mostrare le varie implementazioni di calcolo richies
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=\textwidth]{MVC_UML}
+    \includegraphics[width=\textwidth]{./pdf/MVC_UML}
     \caption{Schema di applicazione del pattern MVC}
     \label{fig:uml_mvc}
 \end{figure}
@@ -24,12 +24,13 @@ Questo ci permette di poter mostrare le varie implementazioni di calcolo richies
 Come visto in fase di analisi, le versioni da realizzare differiscono solo per \emph{come} eseguire le due fasi di aggiornamento su tutti i corpi: in sequenza, con thread oppure executor.
 È stato applicato il pattern \emph{Template Method}, mostrato in \cref{fig:uml_simulators}: la classe astratta \texttt{AbstractNBodySimulation} definisce il metodo template \texttt{step()}, che invoca il metodo astratto \texttt{computeStep()}, e offre inoltre i metodi \texttt{updateVelocity(b)} e \texttt{updatePosition(b)} sul singolo corpo.
 In questo modo le versioni concorrenti si occupano solo di dividere il lavoro, sincronizzarsi e gestire le proprie risorse, e il controller può usarle tutte allo stesso modo tramite l'interfaccia \texttt{NBodySimulation}.
+
 La forza dell'\cref{eq:forza}, calcolata $O(N^2)$ volte a ogni passo, è stata riscritta nella forma vettoriale equivalente $\vec{F}_{ij} = G \, m_i m_j \, \vec{d}_{ij} / |\vec{d}_{ij}|^3$: lavorando direttamente sulle componenti $d_x$ e $d_y$, per ogni coppia si calcola una sola radice quadrata e non si crea nessun vettore intermedio.
 Il metodo originale \texttt{computeGForceBy} è rimasto nel codice e può sostituire \texttt{computeTotalGForceBy} per confrontare le due versioni.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{NBodySimulation}
+    \includegraphics[width=0.8\textwidth]{./pdf/NBodySimulation}
     \caption{Applicazione del pattern Template Method per i vari tipi di simulazione}
     \label{fig:uml_simulators}
 \end{figure}
@@ -53,7 +54,7 @@ I comandi hanno quindi effetto solo tra un passo di simulazione e l'altro: una p
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.85\textwidth]{FSM_Controller}
+    \includegraphics[width=0.85\textwidth]{./pdf/FSM_Controller}
     \caption{Diagramma FSM degli stati di \texttt{SimulationController}}
     \label{fig:fsm_controller}
 \end{figure}
@@ -71,7 +72,23 @@ All'interno del progetto sono previste due implementazioni della vista:
 \subsubsection{SwingSimulationView}
 Per la creazione dell'interfaccia grafica è stato scelto di utilizzare la libreria Swing di Java.
 Poiché il controller lavora sull'interfaccia \texttt{NBodySimulation}, gestisce tutte le versioni delle simulazioni allo stesso modo.
-Nella versione con GUI infatti, l'utente sceglie quale implementazione del simulatore eseguire: sequenziale, multithread oppure con Executor.
+Nella versione con GUI infatti, l'utente sceglie quale implementazione del simulatore eseguire: sequenziale, multithread oppure con Executor (\cref{fig:gui}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{./img/GUI_Init}\\[2pt]
+        \small (a) Configurazione della simulazione
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{./img/GUI_Simulation}\\[2pt]
+        \small (b) Simulazione in esecuzione
+    \end{minipage}
+    \caption{Le due schermate della \texttt{SwingSimulationView}}
+    \label{fig:gui}
+\end{figure}
 
 Sono coinvolti tre tipi di thread:
 \begin{itemize}
@@ -90,7 +107,7 @@ Per disegnare, il thread della simulazione copia le posizioni dei corpi e le pas
 % ======================================================
 \section{Versione multithread}
 \label{sec:design_thread}
-I corpi sono divisi in blocchi, uno per worker; i worker, quanti ne sceglie l'utente, sono creati una sola volta e riusati a ogni passo.
+I corpi sono divisi in blocchi, uno per worker; i worker, il cui numero è scelto dall'utente, sono creati una sola volta e riusati a ogni passo.
 Il master, cioè il thread che chiama \texttt{step()}, li coordina con due barriere (\cref{fig:passo}): \texttt{phaseBarrier}, tra i soli worker, separa le due fasi, così nessuna posizione cambia mentre un altro worker la legge; \texttt{stepBarrier}, tra master e worker, segna inizio e fine del passo, così il master vede solo stati completi.
 
 \begin{figure}[H]
@@ -129,13 +146,11 @@ Il master, cioè il thread che chiama \texttt{step()}, li coordina con due barri
 \end{figure}
 
 \subsection{Implementazione delle barriere: \texttt{MonitorBarrier}}
+Entrambe le barriere sono istanze di \texttt{MonitorBarrier}, una barriera ciclica implementata come monitor (metodi \texttt{synchronized}, \texttt{wait()} in un ciclo \texttt{while} e \texttt{notifyAll()}): l'ultimo thread che arriva sblocca gli altri e incrementa il contatore \texttt{generation}, che riporta la barriera allo stato iniziale per il passo successivo.
+Se un thread viene interrotto o un worker termina, la barriera si rompe (flag \texttt{broken}) e sblocca tutti: confrontando \texttt{generation} e \texttt{broken}, chi era in attesa distingue un rilascio normale da una rottura.
+Il modello FSP che descrive questo comportamento è riportato nel \cref{chap:fsp}.
 
-Entrambe le barriere sono istanze di \texttt{MonitorBarrier}, una barriera ciclica implementata come monitor (metodi \texttt{synchronized}, \texttt{wait()} in un ciclo \texttt{while} e \texttt{notifyAll()}): l'ultimo thread che arriva sblocca gli altri e la riporta allo stato iniziale, pronta per il passo successivo.
-Se un thread viene interrotto o un worker termina, la barriera si rompe e sblocca tutti, così nessuno resta in attesa per sempre.
-Il modello FSP di questo comportamento è nel \cref{chap:fsp}.
-
-Inoltre, il campo \texttt{generation} identifica il ciclo corrente della barriera e viene incrementato ad ogni rilascio completo: consente ai thread in attesa di distinguere tra il normale completamento della barriera, che modifica la generazione, e la rottura della barriera, segnalata dal flag \texttt{broken}.
-
+Inoltre, il campo \texttt{generation} viene incrementato a ogni rilascio completo: così un thread risvegliato capisce se la barriera è stata superata (generazione cambiata) o rotta (flag \texttt{broken}).
 
 % ======================================================
 %
@@ -146,7 +161,7 @@ Inoltre, il campo \texttt{generation} identifica il ciclo corrente della barrier
 \label{sec:design_executor}
 Questa versione usa un \emph{fixed thread pool}, creato una volta e riusato per tutti i passi, con il numero di thread scelto dall'utente.
 A ogni passo il master sottomette con \texttt{invokeAll()} un task \texttt{updateVelocity(b)} per ogni corpo e poi, allo stesso modo, i task \texttt{updatePosition(b)} (\cref{fig:passo_executor}).
-\texttt{invokeAll()} ritorna solo quando tutti i task sono completati, quindi fa da barriera tra le fasi e a fine passo senza scrivere codice di sincronizzazione; inoltre i task sono piccoli e ogni thread prende il successivo appena è libero, così il carico si bilancia da solo (\emph{load balancing}).
+\texttt{invokeAll()} ritorna solo quando tutti i task sono completati, quindi fa da barriera tra le fasi e a fine passo senza scrivere codice di sincronizzazione: i task verrano poi allocati sui thread in maniera a noi trasparente dalla JVM.
 A fine simulazione \texttt{close()} chiude il pool con \texttt{shutdownNow()}.
 
 \begin{figure}[H]

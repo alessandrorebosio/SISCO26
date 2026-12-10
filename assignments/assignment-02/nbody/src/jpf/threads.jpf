@@ -1,0 +1,2 @@
+@include common.jpf
+target = it.unibo.sisco.TestThreads

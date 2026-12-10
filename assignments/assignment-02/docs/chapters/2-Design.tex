@@ -24,6 +24,8 @@ Questo ci permette di poter mostrare le varie implementazioni di calcolo richies
 Come visto in fase di analisi, le versioni da realizzare differiscono solo per \emph{come} eseguire le due fasi di aggiornamento su tutti i corpi: in sequenza, con thread oppure executor.
 È stato applicato il pattern \emph{Template Method}, mostrato in \cref{fig:uml_simulators}: la classe astratta \texttt{AbstractNBodySimulation} definisce il metodo template \texttt{step()}, che invoca il metodo astratto \texttt{computeStep()}, e offre inoltre i metodi \texttt{updateVelocity(b)} e \texttt{updatePosition(b)} sul singolo corpo.
 In questo modo le versioni concorrenti si occupano solo di dividere il lavoro, sincronizzarsi e gestire le proprie risorse, e il controller può usarle tutte allo stesso modo tramite l'interfaccia \texttt{NBodySimulation}.
+La forza dell'\cref{eq:forza}, calcolata $O(N^2)$ volte a ogni passo, è stata riscritta nella forma vettoriale equivalente $\vec{F}_{ij} = G \, m_i m_j \, \vec{d}_{ij} / |\vec{d}_{ij}|^3$: lavorando direttamente sulle componenti $d_x$ e $d_y$, per ogni coppia si calcola una sola radice quadrata e non si crea nessun vettore intermedio.
+Il metodo originale \texttt{computeGForceBy} è rimasto nel codice e può sostituire \texttt{computeTotalGForceBy} per confrontare le due versioni.
 
 \begin{figure}[H]
     \centering

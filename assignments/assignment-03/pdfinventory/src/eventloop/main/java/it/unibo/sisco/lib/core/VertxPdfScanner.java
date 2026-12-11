@@ -74,6 +74,15 @@ public final class VertxPdfScanner implements PdfScanner {
         });
     }
 
+    /**
+     * Inspects one directory entry and recursively scans directories or inspects
+     * regular PDF files. Entries that are neither directories nor PDF files are
+     * ignored.
+     *
+     * @param path the path of the entry to inspect
+     * @param props the file properties of the entry
+     * @return a {@link Future} completed with the PDF files found in the entry
+     */
     private Future<List<PdfFile>> inspectEntry(final String path, final FileProps props) {
         return Optional.of(props)
                 .filter(FileProps::isDirectory)

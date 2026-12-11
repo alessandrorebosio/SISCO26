@@ -7,6 +7,25 @@
 %
 % ======================================================
 \section{Descrizione del problema}
+\label{sec:torneo_descrizione}
+Si vuole realizzare un torneo a eliminazione diretta del gioco \emph{Tic-Tac-Toe} disputato da $N = 2^m$ giocatori automatici attraverso $m$ turni successivi.
+A ogni turno, i giocatori ancora in gara vengono accoppiati due a due e disputano in parallelo le rispettive partite:
+\begin{itemize}
+  \item al primo turno si giocano $2^{m-1}$ partite contemporaneamente;
+  \item i vincitori di ciascuna sfida accedono al turno successivo, dove disputano $2^{m-2}$ partite in parallelo, e così via fino alla finale che decreta il vincitore del torneo.
+\end{itemize}
+
+Il comportamento di gioco segue tre regole:
+\begin{enumerate}
+  \item \textbf{Scelta della strategia per partita:} all'inizio di ogni singola partita, ciascun giocatore decide casualmente la modalità con cui affrontare quell'incontro,
+  scegliendo tra una strategia \texttt{random} e una strategia \texttt{smart}, per scegliere la mossa migliore dato lo stato corrente della griglia.
+  \item \textbf{Gestione dei pareggi:} se una partita termina in parità, l'incontro viene ripetuto da capo tra gli stessi due sfidanti.
+  \item \textbf{Visualizzazione dei risultati:} al termine di ogni turno vengono mostrati i risultati degli incontri disputati, fino alla fine del gioco.
+\end{enumerate}
+
+Dal punto di vista della concorrenza, l'intero sistema deve seguire il paradigma \emph{message passing}:
+non è ammessa alcuna memoria condivisa né l'uso di meccanismi di mutua esclusione tradizionali quali lock, monitor o semafori.
+Ogni entità incapsula il proprio stato locale e interagisce con le altre esclusivamente inviando e ricevendo messaggi immutabili.
 
 % ======================================================
 %
@@ -14,6 +33,46 @@
 %
 % ======================================================
 \section{Versione con attori}
+\label{sec:torneo_attori}
+La prima versione adotta il modello ad attori tramite la libreria Apache Pekko, basata su scambio di messaggi asincrono.
+Ogni attore è un'entità dotata di uno stato privato incapsulato, di una propria \emph{mailbox}
+FIFO e di un ciclo implicito di gestione dei messaggi governato da semantica \emph{run-to-completion}, ovvero,
+ciascun messaggio viene elaborato completamente prima di passare al successivo, eliminando alla radice ogni possibile \emph{race condition}
+sullo stato interno senza utilizzare una sincronizzazione esplicita.
+
+\subsection{Dominio immutabile di gioco}
+Per garantire l'assenza di stato condiviso mutabile anche nei messaggi scambiati, il modello del gioco è stato progettato in stile funzionale e immutabile.
+\begin{itemize}
+  \item \texttt{GameBoard} rappresenta la griglia $3 \times 3$ mediante una lista non modificabile di celle.
+  L'invocazione di \texttt{play(cell, mark)} non altera la scacchiera esistente, ma restituisce una nuova istanza di \texttt{GameBoard}
+  con la mossa applicata; la scacchiera può quindi essere inclusa direttamente nei messaggi tra attori senza creare problemi di concorrenza.
+  \item \texttt{Strategies} fornisce due implementazioni (\emph{stateless}) dell'interfaccia funzionale \texttt{Strategy}: \texttt{random()} e \texttt{smart()}.
+  Non mantenendo alcun campo interno, le strategie possono essere istanziate e utilizzate liberamente da più giocatori in parallelo.
+\end{itemize}
+
+\subsection{Architettura degli attori e protocollo di comunicazione}
+Il sistema è strutturato in tre tipologie di attori, ciascuna con un proprio protocollo (\texttt{sealed interface Command}) di messaggi immutabili (\texttt{record}):
+
+\begin{itemize}
+  \item \textbf{\texttt{TournamentActor}:} è l'attore radice dell'\texttt{ActorSystem}.
+  All'avvio crea gli $N = 2^m$ \texttt{PlayerActor} e avvia il primo turno accoppiandoli e generando un attore arbitro
+  per ciascuna sfida. Quando riceve da un arbitro il messaggio \texttt{GameWon(winner, loser)}, registra il risultato a video e accumula i vincitori
+  del turno; non appena tutte le partite del turno corrente sono terminate, avvia il turno successivo con i soli vincitori, oppure in caso di finale,
+  proclama il campione finale e arresta l'\texttt{ActorSystem}.
+  \item \textbf{\texttt{GameActor}:} gestisce lo svolgimento di un singolo incontro tra due giocatori, mantenendo come stato privato la \texttt{Board}
+  corrente e il turno attivo. Alla creazione invia a entrambi i contendenti il messaggio di inizio gioco.
+  A ogni ricezione di \texttt{Move(player, cell)}, verifica l'identità del giocatore di turno, calcola la nuova scacchiera e valuta l'esito:
+  \begin{itemize}
+    \item in caso di vittoria, invia \texttt{GameWon(winner, loser)} al \texttt{TournamentActor} e termina la propria esecuzione;
+    \item in caso di pareggio, reinizializza la scacchiera e invia nuovamente \texttt{StartGame} ai due giocatori per ripetere
+    la partita con una nuova scelta casuale delle strategie;
+    \item se la partita è ancora in corso, inverte il turno e invia \texttt{YourTurn(board)} all'avversario.
+  \end{itemize}
+  \item \textbf{\texttt{PlayerActor}:} incapsula il simbolo assegnato per l'incontro corrente, il riferimento all'arbitro e la strategia estratta casualmente
+  alla ricezione di \texttt{StartGame}. Se gli viene assegnato \texttt{Mark.X}, effettua immediatamente la prima mossa su una scacchiera vuota
+  inviando \texttt{Move(self, cell)} al \texttt{GameActor}; altrimenti attende il messaggio \texttt{YourTurn(board)} de quest'ultimo e risponde con la mossa
+  calcolata dalla strategia attiva.
+\end{itemize}
 
 % ======================================================
 %

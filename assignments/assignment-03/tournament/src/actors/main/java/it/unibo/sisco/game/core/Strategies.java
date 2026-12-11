@@ -11,7 +11,17 @@ import it.unibo.sisco.game.api.Board;
 import it.unibo.sisco.game.api.Mark;
 import it.unibo.sisco.game.api.Strategy;
 
+/**
+ * A collection of predefined strategies for the Tic-Tac-Toe game.
+ */
 public final class Strategies {
+
+    /**
+     * Prevents instantiation of this utility class.
+     */
+    private Strategies() {
+        throw new UnsupportedOperationException("Utility class cannot be instantiated");
+    }
 
     /**
      * Returns the strategy that plays at random.
@@ -22,9 +32,8 @@ public final class Strategies {
         return new Strategy() {
 
             @Override
-            public int move(Board board, Mark mark) {
+            public int move(final Board board, final Mark mark) {
                 checkMove(board, mark);
-
                 final List<Integer> free = board.free();
                 return free.get(ThreadLocalRandom.current().nextInt(free.size()));
             }
@@ -45,9 +54,8 @@ public final class Strategies {
         return new Strategy() {
 
             @Override
-            public int move(Board board, Mark mark) {
+            public int move(final Board board, final Mark mark) {
                 checkMove(board, mark);
-
                 return board.free().stream()
                         .max(Comparator.comparingInt(cell -> minimax(board.play(cell, mark), mark, mark.other())))
                         .orElseThrow();

@@ -102,6 +102,8 @@ public final class TournamentActor extends AbstractBehavior<TournamentActor.Comm
      *
      * @param winner the winning player actor
      * @param loser  the losing player actor
+     * @param winnerStrategy the strategy used by the winning player
+     * @param loserStrategy the strategy used by the losing player
      */
     public record GameWon(
             ActorRef<PlayerActor.Command> winner,

@@ -21,6 +21,7 @@ public class MyPdfInventoryLibrary implements PdfInventoryLibrary {
      * Creates a PDF inventory library.
      */
     public MyPdfInventoryLibrary() {
+        // No initialization is required.
     }
 
     /**

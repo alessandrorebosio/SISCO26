@@ -31,8 +31,11 @@ import it.unibo.sisco.view.api.PdfInventoryView;
 public class SwingPdfInventoryView implements PdfInventoryView {
 
     private static final int DEFAULT_WIDTH = 700;
-    private static final int DEFAULT_HIEGHT = 450;
-
+    private static final int DEFAULT_HEIGHT = 450;
+    private static final int NAME_COLUMN_WIDTH = 250;
+    private static final int PATH_COLUMN_WIDTH = 500;
+    private static final int PAGES_COLUMN_WIDTH = 60;
+    private static final int PAGES_COLUMN_MAX_WIDTH = 120;
 
     private final PublishSubject<File> startRequests = PublishSubject.create();
     private final PublishSubject<Object> stopRequests = PublishSubject.create();
@@ -74,12 +77,12 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         this.table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
         final TableColumnModel columns = this.table.getColumnModel();
         final TableColumn nameColumn = columns.getColumn(0);
-        nameColumn.setPreferredWidth(250);
+        nameColumn.setPreferredWidth(NAME_COLUMN_WIDTH);
         final TableColumn pathColumn = columns.getColumn(1);
-        pathColumn.setPreferredWidth(500);
+        pathColumn.setPreferredWidth(PATH_COLUMN_WIDTH);
         final TableColumn pagesColumn = columns.getColumn(2);
-        pagesColumn.setPreferredWidth(60);
-        pagesColumn.setMaxWidth(120);
+        pagesColumn.setPreferredWidth(PAGES_COLUMN_WIDTH);
+        pagesColumn.setMaxWidth(PAGES_COLUMN_MAX_WIDTH);
 
         // Main Window
         final JPanel mainPanel = new JPanel();
@@ -101,7 +104,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         this.stopButton.addActionListener(e -> this.stopRequests.onNext(new Object()));
 
         this.frame.setContentPane(mainPanel);
-        this.frame.setSize(DEFAULT_WIDTH, DEFAULT_HIEGHT);
+        this.frame.setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
         this.frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         this.frame.setLocationRelativeTo(null);
         this.frame.setVisible(true);
@@ -114,7 +117,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
      */
     @Override
     public Observable<File> getStartRequests() {
-        return this.startRequests;
+        return this.startRequests.hide();
     }
 
     /**
@@ -124,7 +127,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
      */
     @Override
     public Observable<Object> getStopRequests() {
-        return this.stopRequests;
+        return this.stopRequests.hide();
     }
 
     /**
@@ -207,7 +210,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
 
     private void addPdfTableRow(final PdfInfo info) {
         this.tableModel.addRow(new Object[] {
-            info.fileName(), info.filePath().toString(), info.pageCount()
+            info.fileName(), info.filePath().toString(), info.pageCount(),
         });
     }
 }

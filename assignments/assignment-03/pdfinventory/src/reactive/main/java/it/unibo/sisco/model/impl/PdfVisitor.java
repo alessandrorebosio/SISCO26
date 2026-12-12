@@ -62,6 +62,7 @@ public class PdfVisitor extends SimpleFileVisitor<Path> {
                 this.emitter.onNext(new PdfInfo(path.toAbsolutePath(), doc.getNumberOfPages()));
             } catch (final IOException e) {
                 // unreadable, corrupted or encrypted PDF: skip
+                return this.next();
             }
         }
         return FileVisitResult.CONTINUE;

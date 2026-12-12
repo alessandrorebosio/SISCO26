@@ -17,6 +17,6 @@ public interface PdfInventoryLibrary {
      * @param directory the directory to search
      * @return a flow that emits one {@link PdfInfo} for each discovered PDF
      */
-    public Flowable<PdfInfo> getPdfInventory(final File directory);
+    Flowable<PdfInfo> getPdfInventory(File directory);
 
 }

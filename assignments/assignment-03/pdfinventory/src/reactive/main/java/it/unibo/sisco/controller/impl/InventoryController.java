@@ -5,7 +5,9 @@ import java.util.concurrent.TimeUnit;
 
 import com.google.common.base.Preconditions;
 
+import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.disposables.Disposable;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import it.unibo.sisco.controller.api.Controller;
 import it.unibo.sisco.model.api.PdfInventoryLibrary;
 import it.unibo.sisco.view.api.PdfInventoryView;
@@ -23,7 +25,7 @@ public class InventoryController implements Controller {
     private final PdfInventoryLibrary inventory;
     private final PdfInventoryView view;
     private Disposable currentSearch;
-    private boolean subscribed;
+    private final CompositeDisposable subscriptions = new CompositeDisposable();
 
     /**
      * Creates a controller for the given inventory library and view.
@@ -31,6 +33,10 @@ public class InventoryController implements Controller {
      * @param inventory the library used to search for PDF files
      * @param view the view that exposes requests and receives search updates
      */
+    @SuppressFBWarnings(
+        value = "EI_EXPOSE_REP2",
+        justification = "The view is a dependency whose public methods are intentionally used by the controller"
+    )
     public InventoryController(final PdfInventoryLibrary inventory, final PdfInventoryView view) {
         this.inventory = Preconditions.checkNotNull(inventory);
         this.view = Preconditions.checkNotNull(view);
@@ -41,16 +47,15 @@ public class InventoryController implements Controller {
      */
     @Override
     public synchronized void subscribe() {
-        Preconditions.checkState(!this.subscribed, "Controller already subscribed");
-        this.subscribed = true;
-        this.view.getStartRequests().subscribe(
+        Preconditions.checkState(this.subscriptions.size() == 0, "Controller already subscribed");
+        this.subscriptions.add(this.view.getStartRequests().subscribe(
             this::startSearch,
             error -> this.view.showError(error.getMessage())
-        );
-        this.view.getStopRequests().subscribe(
+        ));
+        this.subscriptions.add(this.view.getStopRequests().subscribe(
             x -> this.stopSearch(),
             error -> this.view.showError(error.getMessage())
-        );
+        ));
     }
 
     /**

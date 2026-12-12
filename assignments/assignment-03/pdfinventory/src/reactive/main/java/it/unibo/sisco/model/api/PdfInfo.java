@@ -7,9 +7,9 @@ import com.google.common.base.Preconditions;
 /**
  * Describes a PDF file found during an inventory search.
  *
+ * @author Enrico Bartocetti
  * @param filePath the absolute path of the PDF file
  * @param pageCount the number of pages in the PDF file
- * @author Enrico Bartocetti
  */
 public record PdfInfo(Path filePath, int pageCount) {
 
@@ -32,6 +32,6 @@ public record PdfInfo(Path filePath, int pageCount) {
      * @return the file name, for example {@code report.pdf}
      */
     public String fileName() {
-        return this.filePath.getFileName().toString();
+        return String.valueOf(this.filePath.getFileName());
     }
 }

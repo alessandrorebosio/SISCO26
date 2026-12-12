@@ -1,41 +1,35 @@
 package it.unibo.sisco.model.impl;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.Locale;
-
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.PDDocument;
 
 import io.reactivex.rxjava3.core.FlowableEmitter;
-import it.unibo.sisco.model.api.PdfInfo;
 
 /**
- * Traverses a file tree and emits information for readable PDF files.
+ * Traverses a file tree and emits the path of every file found.
  *
  * @author Enrico Bartocetti
  */
 public class PdfVisitor extends SimpleFileVisitor<Path> {
 
-    private final FlowableEmitter<PdfInfo> emitter;
+    private final FlowableEmitter<Path> emitter;
 
     /**
-     * Creates a visitor that sends discovered PDF information to an emitter.
+     * Creates a visitor that sends discovered paths to an emitter.
      *
-     * @param emitter the reactive emitter used to publish PDF information
+     * @param emitter the reactive emitter used to publish paths
      */
-    PdfVisitor(final FlowableEmitter<PdfInfo> emitter) {
+    public PdfVisitor(final FlowableEmitter<Path> emitter) {
         this.emitter = emitter;
     }
 
     /**
      * Continues directory traversal unless the flow has been cancelled.
      *
-     * @param dir the directory being visited
+     * @param dir   the directory being visited
      * @param attrs attributes of the directory
      * @return the next traversal action
      */
@@ -45,34 +39,23 @@ public class PdfVisitor extends SimpleFileVisitor<Path> {
     }
 
     /**
-     * Checks a visited file and emits an item when it is a readable PDF.
+     * Emits the path of a visited file.
      *
-     * @param path the visited file
+     * @param path  the visited file
      * @param attrs attributes of the file
      * @return the next traversal action
      */
     @Override
     public FileVisitResult visitFile(final Path path, final BasicFileAttributes attrs) {
-        if (this.emitter.isCancelled()) {
-            return FileVisitResult.TERMINATE;
-        }
-        final File file = path.toFile();
-        if (file.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            try (PDDocument doc = Loader.loadPDF(file)) {
-                this.emitter.onNext(new PdfInfo(path.toAbsolutePath(), doc.getNumberOfPages()));
-            } catch (final IOException e) {
-                // unreadable, corrupted or encrypted PDF: skip
-                return this.next();
-            }
-        }
-        return FileVisitResult.CONTINUE;
+        this.emitter.onNext(path);
+        return this.next();
     }
 
     /**
      * Handles a file that could not be visited by skipping it and continuing.
      *
      * @param path the file that could not be visited
-     * @param exc the exception encountered while visiting the file
+     * @param exc  the exception encountered while visiting the file
      * @return the next traversal action
      */
     @Override
@@ -80,6 +63,12 @@ public class PdfVisitor extends SimpleFileVisitor<Path> {
         return this.next(); // Skip and go on
     }
 
+    /**
+     * Chooses how to go on with the traversal.
+     *
+     * @return {@link FileVisitResult#TERMINATE} if the flow has been cancelled,
+     *         {@link FileVisitResult#CONTINUE} otherwise
+     */
     private FileVisitResult next() {
         return this.emitter.isCancelled() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
     }

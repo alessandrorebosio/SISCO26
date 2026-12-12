@@ -3,7 +3,6 @@ package it.unibo.sisco.lib.core;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -84,15 +83,15 @@ public final class VertxPdfScanner implements PdfScanner {
      * @return a {@link Future} completed with the PDF files found in the entry
      */
     private Future<List<PdfFile>> inspectEntry(final String path, final FileProps props) {
-        return Optional.of(props)
-                .filter(FileProps::isDirectory)
-                .map(ignored -> scanDirectory(path))
-                .or(() -> Optional.of(props)
-                        .filter(p -> p.isRegularFile() && path.toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION))
-                        .map(ignored -> inspectPdfFile(Path.of(path))
-                                .map(List::of)
-                                .recover(err -> Future.succeededFuture(List.of()))))
-                .orElseGet(() -> Future.succeededFuture(List.of()));
+        if (props.isDirectory()) {
+            return scanDirectory(path);
+        }
+        if (props.isRegularFile() && path.toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)) {
+            return inspectPdfFile(Path.of(path))
+                    .map(List::of)
+                    .recover(err -> Future.succeededFuture(List.of()));
+        }
+        return Future.succeededFuture(List.of());
     }
 
     /**

@@ -53,7 +53,7 @@ La libreria separa il contratto pubblico dall'implementazione legata a Vert.x (\
 %
 % ======================================================
 \section{Comportamento}
-La chiamata a \texttt{getPdfInventory} avvia la visita dell'albero con \texttt{fs.readDir} e \texttt{fs.props}.
+La chiamata a \texttt{getPdfInventory} avvia la visita dell'albero con \texttt{fs.readDir} e \texttt{fs.props}; i collegamenti simbolici non vengono seguiti.
 Ogni sottocartella avvia una nuova catena di \texttt{Future}, mentre ogni PDF viene affidato ai worker con \texttt{executeBlocking} (\cref{fig:eventloop_comportamento}).
 \texttt{executeBlocking} è usato in modalità non ordinata, altrimenti Vert.x eseguirebbe le letture una alla volta.
 
@@ -99,7 +99,7 @@ Ogni sottocartella avvia una nuova catena di \texttt{Future}, mentre ogni PDF vi
 \end{figure}
 I worker leggono i PDF in parallelo e, alla fine di ogni lettura, mettono un evento nella coda dell'event-loop.
 \texttt{Future.all} riunisce i risultati di ogni directory e, quando termina l'ultima lettura, viene creato il \texttt{PdfInventory}.
-Un file che non è un PDF valido viene escluso con \texttt{recover}, mentre se non è possibile leggere una directory il \texttt{Future} viene completato con un errore.
+Un file che non è un PDF valido e una sottocartella non leggibile vengono esclusi con \texttt{recover}, mentre se non è possibile leggere la directory di partenza il \texttt{Future} viene completato con un errore.
 
 % ======================================================
 %
@@ -109,18 +109,18 @@ Un file che non è un PDF valido viene escluso con \texttt{recover}, mentre se n
 \section{Programma di esempio}
 Il programma di esempio riceve la directory da visitare (quella corrente di default): \texttt{java -jar eventloop-1.0.0.jar [directory]}.
 Crea il runtime con \texttt{Vertx.vertx()} e un \texttt{VertxPdfScanner}, registra le callback \texttt{onSuccess} e \texttt{onFailure} sul \texttt{Future} e termina subito, senza bloccarsi.
-A scansione completata, \texttt{onSuccess} viene eseguita sull'event-loop, stampa per ogni PDF pagine, nome e directory, e chiama \texttt{vertx.close()}: i thread di Vert.x non sono \emph{daemon} e altrimenti terrebbero attiva la JVM.
+A scansione completata, \texttt{onSuccess} viene eseguita sull'event-loop, stampa per ogni PDF nome, directory e pagine, in colonne allineate, e chiama \texttt{vertx.close()}: i thread di Vert.x non sono \emph{daemon} e altrimenti terrebbero attiva la JVM.
 Ad esempio, sulla cartella degli assignment del corso produce (percorsi abbreviati):
-\begin{lstlisting}[style=terminal]
+\begin{lstlisting}[style=terminal, basicstyle=\ttfamily\fontsize{8.6}{10.5}\selectfont]
 $ java -jar eventloop-1.0.0.jar .
 @@Found 7 PDF files:
-@@   12  report.pdf           .../assignments/assignment-01/docs/out
-@@   11  report.pdf           .../assignments/assignment-03/docs/out
-@@   12  report-lite.pdf      .../assignments/assignment-02/docs/out
-@@   18  report.pdf           .../assignments/assignment-02/docs/out
-@@    1  MVC_UML.pdf          .../assignments/assignment-02/docs/resources
-@@    1  FSM_Controller.pdf   .../assignments/assignment-02/docs/resources
-@@    1  NBodySimulation.pdf  .../assignments/assignment-02/docs/resources
+@@report.pdf           .../assignments/assignment-01/docs/out           12 pagine
+@@report.pdf           .../assignments/assignment-03/docs/out           11 pagine
+@@report-lite.pdf      .../assignments/assignment-02/docs/out           12 pagine
+@@report.pdf           .../assignments/assignment-02/docs/out           18 pagine
+@@MVC_UML.pdf          .../assignments/assignment-02/docs/resources      1 pagine
+@@FSM_Controller.pdf   .../assignments/assignment-02/docs/resources      1 pagine
+@@NBodySimulation.pdf  .../assignments/assignment-02/docs/resources      1 pagine
 \end{lstlisting}
 
 % ======================================================

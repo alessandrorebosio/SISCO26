@@ -6,6 +6,8 @@ import io.reactivex.rxjava3.core.Flowable;
 
 /**
  * Provides reactive access to PDF inventory operations.
+ *
+ * @author Enrico Bartocetti
  */
 public interface PdfInventoryLibrary {
 

@@ -12,6 +12,8 @@ import it.unibo.sisco.model.api.PdfInventoryLibrary;
 
 /**
  * Reactive implementation of the PDF inventory library.
+ *
+ * @author Enrico Bartocetti
  */
 public class MyPdfInventoryLibrary implements PdfInventoryLibrary {
 

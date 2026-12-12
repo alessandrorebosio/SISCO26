@@ -4,6 +4,8 @@ import java.io.File;
 
 /**
  * Controls PDF inventory searches.
+ *
+ * @author Enrico Bartocetti
  */
 public interface Controller {
 

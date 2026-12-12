@@ -16,6 +16,8 @@ import it.unibo.sisco.model.api.PdfInfo;
 
 /**
  * Traverses a file tree and emits information for readable PDF files.
+ *
+ * @author Enrico Bartocetti
  */
 public class PdfVisitor extends SimpleFileVisitor<Path> {
 
@@ -57,7 +59,7 @@ public class PdfVisitor extends SimpleFileVisitor<Path> {
         final File file = path.toFile();
         if (file.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
             try (PDDocument doc = Loader.loadPDF(file)) {
-                this.emitter.onNext(new PdfInfo(file, doc.getNumberOfPages()));
+                this.emitter.onNext(new PdfInfo(path.toAbsolutePath(), doc.getNumberOfPages()));
             } catch (final IOException e) {
                 // unreadable, corrupted or encrypted PDF: skip
             }

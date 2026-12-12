@@ -25,6 +25,8 @@ import it.unibo.sisco.view.api.PdfInventoryView;
 
 /**
  * Swing implementation of the PDF inventory view.
+ *
+ * @author Enrico Bartocetti
  */
 public class SwingPdfInventoryView implements PdfInventoryView {
 
@@ -204,8 +206,8 @@ public class SwingPdfInventoryView implements PdfInventoryView {
     }
 
     private void addPdfTableRow(final PdfInfo info) {
-        this.tableModel.addRow(
-            new Object[] {info.fileName(), info.filePath(), info.pageCount()}
-        );
+        this.tableModel.addRow(new Object[] {
+            info.fileName(), info.filePath().toString(), info.pageCount()
+        });
     }
 }

@@ -12,6 +12,8 @@ import it.unibo.sisco.view.api.PdfInventoryView;
 
 /**
  * Connects reactive inventory requests and results to the inventory view.
+ *
+ * @author Enrico Bartocetti
  */
 public class InventoryController implements Controller {
 
@@ -30,10 +32,8 @@ public class InventoryController implements Controller {
      * @param view the view that exposes requests and receives search updates
      */
     public InventoryController(final PdfInventoryLibrary inventory, final PdfInventoryView view) {
-        Preconditions.checkNotNull(inventory);
-        Preconditions.checkNotNull(view);
-        this.inventory = inventory;
-        this.view = view;
+        this.inventory = Preconditions.checkNotNull(inventory);
+        this.view = Preconditions.checkNotNull(view);
     }
 
     /**

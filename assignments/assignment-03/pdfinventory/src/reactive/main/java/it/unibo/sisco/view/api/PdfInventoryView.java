@@ -8,6 +8,8 @@ import java.util.List;
 
 /**
  * Defines the user interface events and updates for the PDF inventory.
+ *
+ * @author Enrico Bartocetti
  */
 public interface PdfInventoryView {
 

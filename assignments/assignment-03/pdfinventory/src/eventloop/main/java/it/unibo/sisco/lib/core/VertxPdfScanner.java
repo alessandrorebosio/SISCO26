@@ -64,7 +64,10 @@ public final class VertxPdfScanner implements PdfScanner {
     private Future<List<PdfFile>> scanDirectory(final String dirPath) {
         return fs.readDir(dirPath).compose(entries -> {
             final List<Future<List<PdfFile>>> futures = entries.stream()
-                    .map(path -> fs.props(path).compose(props -> inspectEntry(path, props)))
+                    .map(path -> fs.props(path)
+                            .compose(props -> inspectEntry(path, props))
+                            // unreadable entry or subdirectory: skip
+                            .recover(err -> Future.succeededFuture(List.of())))
                     .toList();
 
             return Future.all(futures).map(ignored -> futures.stream()
@@ -87,9 +90,7 @@ public final class VertxPdfScanner implements PdfScanner {
             return scanDirectory(path);
         }
         if (props.isRegularFile() && path.toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)) {
-            return inspectPdfFile(Path.of(path))
-                    .map(List::of)
-                    .recover(err -> Future.succeededFuture(List.of()));
+            return inspectPdfFile(Path.of(path)).map(List::of);
         }
         return Future.succeededFuture(List.of());
     }

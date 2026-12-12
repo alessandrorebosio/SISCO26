@@ -1,8 +1,11 @@
 package it.unibo.sisco;
 
 import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Function;
 
 import io.vertx.core.Vertx;
+import it.unibo.sisco.lib.api.PdfFile;
 import it.unibo.sisco.lib.api.PdfScanner;
 import it.unibo.sisco.lib.core.VertxPdfScanner;
 
@@ -31,13 +34,31 @@ public final class Main {
         scanner.getPdfInventory(directory)
                 .onSuccess(inventory -> {
                     System.out.println("Found " + inventory.files().size() + " PDF files:");
-                    inventory.files().forEach(pdf ->
-                        System.out.printf("%5s  %-100s  %s%n", pdf.pages(), pdf.name(), pdf.path().getParent()));
+                    final int nameWidth = columnWidth(inventory.files(), PdfFile::name);
+                    final int pathWidth = columnWidth(inventory.files(),
+                            pdf -> String.valueOf(pdf.path().getParent()));
+                    final String row = "%-" + nameWidth + "s  %-" + pathWidth + "s  %5s pagine%n";
+                    inventory.files()
+                            .forEach(pdf -> System.out.printf(row, pdf.name(), pdf.path().getParent(), pdf.pages()));
                     vertx.close();
                 })
                 .onFailure(error -> {
                     System.err.println("Error while scanning directory: " + error.getMessage());
                     vertx.close();
                 });
+    }
+
+    /**
+     * Computes the width of a printed column, that is the length of its longest value.
+     *
+     * @param files the files listed in the column
+     * @param column extracts from a file the text shown in the column
+     * @return the length of the longest text, or 1 if there are no files
+     */
+    private static int columnWidth(final List<PdfFile> files, final Function<PdfFile, String> column) {
+        return files.stream()
+                .mapToInt(pdf -> column.apply(pdf).length())
+                .max()
+                .orElse(1);
     }
 }

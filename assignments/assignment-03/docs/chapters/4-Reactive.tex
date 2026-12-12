@@ -1,4 +1,4 @@
-\chapter{Estensione interattiva con programmazione reattiva}
+\chapter{Versione con programmazione reattiva}
 
 % ======================================================
 %
@@ -6,6 +6,14 @@
 %
 % ======================================================
 \section{Strategia adottata}
+Per implementare la versione reattiva sono state utilizzate le classi fornite dalla libreria \texttt{RxJava}.
+Gli aggiornamenti dinamici dell'inventario sono realizzati come pubblicazione progressiva dei risultati: i PDF vengono mostrati man mano che vengono trovati, senza attendere la fine della scansione.
+
+Per separare la logica di ricerca dall'interfaccia grafica è stato adottato il pattern MVC: la libreria non dipende da Swing, e vista e controller comunicano esclusivamente tramite flussi reattivi.
+
+La vista espone due flussi \texttt{Observable} distinti, su cui vengono pubblicati gli eventi di start (con la cartella da analizzare) e di stop generati dall'utente tramite l'interfaccia, e a cui il controller si sottoscrive.
+Alla ricezione di una notifica su uno di questi flussi, il controller invoca il corrispondente metodo di inizio o fine scansione, implementato secondo il paradigma reattivo.
+
 
 % ======================================================
 %
@@ -13,6 +21,24 @@
 %
 % ======================================================
 \section{Struttura della libreria}
+La libreria è concentrata nella classe \texttt{MyPdfInventoryLibrary}, che espone il solo metodo \texttt{getPdfInventory(directory)}.
+Il metodo restituisce un \texttt{Flowable} di \texttt{PdfInfo}, il record che contiene percorso e numero di pagine di un PDF.
+Il flusso è di tipo \emph{cold}: la ricerca parte solo quando qualcuno vi si sottoscrive, e riparte da capo a ogni sottoscrizione.
+
+Il metodo costruisce una pipeline composta da tre fasi:
+\begin{itemize}
+    \item \texttt{findFiles}: percorre l'intero albero a partire dalla directory data e pubblica il percorso di ogni file trovato.
+    I file e le directory non accessibili vengono saltati (comportamento definito in \texttt{PathEmittingVisitor}).
+    La visita è un'operazione bloccante, quindi viene eseguita su un thread dello scheduler I/O di \texttt{RxJava}, lasciando libero il thread chiamante.
+    Poiché la visita è molto più veloce della lettura dei PDF, i percorsi non ancora elaborati si accumulano in una coda in memoria (\texttt{BackpressureStrategy.BUFFER}), illimitata ma contenente solo oggetti leggeri;
+    \item \texttt{filter}: mantiene solo i file la cui estensione è \texttt{.pdf};
+    \item \texttt{flatMapMaybe}: per ogni percorso avvia \texttt{readPdf}, che legge il numero di pagine con \texttt{Apache PDFBox} ed è modellata come \texttt{Maybe}: restituisce un valore se il PDF è leggibile, nessun valore altrimenti (file corrotto, cifrato o non leggibile).
+    Un file problematico viene quindi saltato senza interrompere la scansione.
+    Ogni lettura gira su un thread dello scheduler I/O, con al massimo 64 letture in parallelo.
+    Quando il limite è raggiunto, l'operatore smette di richiedere nuovi percorsi a monte (\emph{backpressure}).
+\end{itemize}
+
+Essendo le letture parallele, l'ordine in cui i risultati vengono emessi non è garantito.
 
 % ======================================================
 %
@@ -20,6 +46,16 @@
 %
 % ======================================================
 \section{Aggiornamenti dell'inventario}
+Il controller, durante la sottoscrizione al canale \texttt{Observable}, definisce come handler dei messaggi il metodo \texttt{startSearch(directory)}.
+Inizialmente interrompe un'eventuale scansione precedentemente avviata e pulisce la vista, per poi iniziare l'effettiva ricerca dei PDF.
+Richiede alla libreria implementata il \texttt{Flowable<PdfInfo>} descritto in precedenza, su cui esegue successivamente:
+\begin{itemize}
+    \item \texttt{buffer}: raggruppa i \texttt{PdfInfo} in pacchetti da 50 oggetti (o meno nel caso scada il timeout di 200 millisecondi) per non intasare di aggiornamenti la vista;
+    \item \texttt{filter}: filtra i batch vuoti, ottenuti nel caso in cui scade il timeout senza aver trovato alcun PDF;
+    \item \texttt{subscribe}: fa partire effettivamente il canale \texttt{Flowable}, specificando come handler di ricezione, errore e fine ricerca gli appositi metodi di aggiornamento della vista.
+\end{itemize}
+
+L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizzato in un attributo del controller, così da permettere l'interruzione della produzione di oggetti nel canale \texttt{Flowable}.
 
 % ======================================================
 %
@@ -27,6 +63,11 @@
 %
 % ======================================================
 \section{Interruzione del processo}
+Come accade per l'inizio della ricerca, anche per lo stop il controller si sottoscrive al canale \texttt{Observable} della vista, specificando l'handler \texttt{stopSearch()}.
+Il metodo controlla che ci sia effettivamente una ricerca in corso, per poi invocare il metodo \texttt{dispose()} sull'oggetto \texttt{Disposable} della ricerca corrente e infine aggiornare la vista.
+L'annullamento risale la pipeline fino alla visita dell'albero: il \texttt{PathEmittingVisitor} controlla \texttt{isCancelled()} a ogni file e, se la sottoscrizione è stata annullata, restituisce \texttt{FileVisitResult.TERMINATE}, così la scansione si ferma realmente invece di proseguire in background.
+Le sottoscrizioni delle letture in corso vengono annullate e i loro risultati scartati.
+
 
 % ======================================================
 %
@@ -34,3 +75,18 @@
 %
 % ======================================================
 \section{Interfaccia grafica}
+L'interfaccia grafica mostra il percorso della cartella su cui eseguire la ricerca, i pulsanti di controllo (browse, start e stop), la tabella con i dati letti e il numero di PDF trovati: ne è riportato uno screenshot in \cref{fig:reactive_gui}.
+
+Internamente possiede due oggetti \texttt{PublishSubject}, canali di tipo \emph{hot} su cui i pulsanti di start e di stop pubblicano degli oggetti ogni volta che vengono premuti.
+È necessario che siano di tipo \emph{hot} perché l'utente produce gli eventi a prescindere dagli ascoltatori del canale, al contrario della ricerca dei file che deve essere messa in moto solo quando qualcuno invoca il metodo \texttt{subscribe}.
+Questi canali vengono esposti all'esterno estraendo il rispettivo \texttt{Observable} tramite il metodo \texttt{hide()}, così che possano essere utilizzati solo per iscriversi agli aggiornamenti.
+Il canale start pubblica l'oggetto \texttt{File} della directory da cui far partire la scansione, mentre stop pubblica solo degli oggetti generici privi di significato visto che non è necessario comunicare ulteriori dati per terminare la ricerca.
+
+Tutti gli aggiornamenti dei componenti grafici (tabella, contatore, pulsanti, messaggi di errore) vengono eseguiti sul thread grafico di Swing (\emph{Event Dispatch Thread}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{img/Reactive_GUI}
+  \caption{Screenshot dell'interfaccia al termine della ricerca.}
+  \label{fig:reactive_gui}
+\end{figure}

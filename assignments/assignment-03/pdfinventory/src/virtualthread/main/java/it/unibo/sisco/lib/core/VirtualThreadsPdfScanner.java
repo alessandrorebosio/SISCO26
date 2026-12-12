@@ -2,14 +2,17 @@ package it.unibo.sisco.lib.core;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
-import java.util.stream.Stream;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -62,7 +65,7 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      *
      * <p>
      * The future completes exceptionally with an {@link UncheckedIOException} if
-     * the directory, or one of its subdirectories, cannot be listed.
+     * the directory cannot be listed. Unreadable subdirectories are skipped.
      *
      * @throws NullPointerException if {@code directory} is {@code null}
      */
@@ -76,22 +79,48 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
     /**
      * Finds the PDF files of the tree and reads them in parallel, one virtual
      * thread each. Every read is started before waiting for the first one, then
-     * {@code join} waits for each of them in turn.
+     * {@code join} waits for each of them in turn. Subdirectories and files that
+     * cannot be accessed are skipped.
      *
      * @param directory the root of the tree
      * @return the PDF files that could be read
      */
     private List<PdfFile> scan(final Path directory) {
-        try (Stream<Path> pdfs = Files.find(directory, Integer.MAX_VALUE,
-                (path, attributes) -> attributes.isRegularFile()
-                        && path.toString().toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION))) {
-            final List<CompletableFuture<Optional<PdfFile>>> reads = pdfs
-                    .map(pdf -> CompletableFuture.supplyAsync(() -> read(pdf), Thread::startVirtualThread))
-                    .toList();
-            return reads.stream().map(CompletableFuture::join).flatMap(Optional::stream).toList();
+        final List<CompletableFuture<Optional<PdfFile>>> reads = new ArrayList<>();
+        try {
+            Files.walkFileTree(directory, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(final Path file, final BasicFileAttributes attributes) {
+                    if (attributes.isRegularFile()
+                            && file.toString().toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)) {
+                        reads.add(CompletableFuture.supplyAsync(() -> read(file), Thread::startVirtualThread));
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(final Path file, final IOException error) throws IOException {
+                    return skipUnlessRoot(directory, file, error);
+                }
+
+                @Override
+                public FileVisitResult postVisitDirectory(final Path dir, final IOException error)
+                        throws IOException {
+                    return error == null ? FileVisitResult.CONTINUE : skipUnlessRoot(directory, dir, error);
+                }
+            });
         } catch (final IOException e) {
             throw new UncheckedIOException(e);
         }
+        return reads.stream().map(CompletableFuture::join).flatMap(Optional::stream).toList();
+    }
+
+    private static FileVisitResult skipUnlessRoot(final Path root, final Path failed, final IOException error)
+            throws IOException {
+        if (failed.equals(root)) {
+            throw error;
+        }
+        return FileVisitResult.CONTINUE;
     }
 
     /**

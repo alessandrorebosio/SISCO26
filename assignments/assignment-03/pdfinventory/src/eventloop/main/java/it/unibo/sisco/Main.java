@@ -1,6 +1,7 @@
 package it.unibo.sisco;
 
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.util.List;
 import java.util.function.Function;
 
@@ -34,12 +35,13 @@ public final class Main {
         scanner.getPdfInventory(directory)
                 .onSuccess(inventory -> {
                     System.out.println("Found " + inventory.files().size() + " PDF files:");
-                    final int nameWidth = columnWidth(inventory.files(), PdfFile::name);
-                    final int pathWidth = columnWidth(inventory.files(),
-                            pdf -> String.valueOf(pdf.path().getParent()));
+                    final Function<PdfFile, String> name = pdf -> composed(pdf.name());
+                    final Function<PdfFile, String> folder = pdf -> composed(String.valueOf(pdf.path().getParent()));
+                    final int nameWidth = columnWidth(inventory.files(), name);
+                    final int pathWidth = columnWidth(inventory.files(), folder);
                     final String row = "%-" + nameWidth + "s  %-" + pathWidth + "s  %5s pagine%n";
-                    inventory.files()
-                            .forEach(pdf -> System.out.printf(row, pdf.name(), pdf.path().getParent(), pdf.pages()));
+                    inventory.files().forEach(pdf ->
+                        System.out.printf(row, name.apply(pdf), folder.apply(pdf), pdf.pages()));
                     vertx.close();
                 })
                 .onFailure(error -> {
@@ -60,5 +62,16 @@ public final class Main {
                 .mapToInt(pdf -> column.apply(pdf).length())
                 .max()
                 .orElse(1);
+    }
+
+    /**
+     * Joins letters and accents into single characters. macOS can return them apart,
+     * which would count more characters than are shown and break the columns.
+     *
+     * @param text the text to print
+     * @return the text in Unicode composed form (NFC)
+     */
+    private static String composed(final String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFC);
     }
 }

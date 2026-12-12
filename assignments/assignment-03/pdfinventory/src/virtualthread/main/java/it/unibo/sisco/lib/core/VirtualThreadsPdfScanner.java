@@ -2,14 +2,10 @@ package it.unibo.sisco.lib.core;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
@@ -30,8 +26,9 @@ import it.unibo.sisco.lib.api.PdfScanner;
  * Each call to {@link #getPdfInventory(Path)} runs in a new virtual thread,
  * which walks the directory tree and starts one more virtual thread for every
  * PDF file found. Each of these threads counts the pages of its file with
- * ordinary blocking code: when it waits for the disk, only the virtual thread
- * is suspended, and its carrier thread goes on running the others.
+ * ordinary blocking code. On Java 21 most file operations keep the carrier
+ * thread busy while they wait, and the JDK may temporarily add carriers to
+ * make up for it (JEP 444).
  *
  * <p>
  * A {@link Semaphore} bounds how many files are open at the same time, since
@@ -44,8 +41,6 @@ import it.unibo.sisco.lib.api.PdfScanner;
  * @author Alessandro Rebosio
  */
 public final class VirtualThreadsPdfScanner implements PdfScanner {
-
-    private static final String PDF_EXTENSION = ".pdf";
 
     private final Semaphore openFiles;
 
@@ -72,8 +67,9 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
     @Override
     public CompletableFuture<PdfInventory> getPdfInventory(final Path directory) {
         Preconditions.checkNotNull(directory, "directory must not be null");
-        final Path root = directory.toAbsolutePath().normalize();
-        return CompletableFuture.supplyAsync(() -> new PdfInventory(scan(root)), Thread::startVirtualThread);
+        return CompletableFuture.supplyAsync(() -> new PdfInventory(
+                scan(directory.toAbsolutePath().normalize())),
+                Thread::startVirtualThread);
     }
 
     /**
@@ -88,41 +84,23 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
     private List<PdfFile> scan(final Path directory) {
         final List<CompletableFuture<Optional<PdfFile>>> reads = new ArrayList<>();
         try {
-            Files.walkFileTree(directory, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult visitFile(final Path file, final BasicFileAttributes attributes) {
-                    if (attributes.isRegularFile()
-                            && file.toString().toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)) {
-                        reads.add(CompletableFuture.supplyAsync(() -> read(file), Thread::startVirtualThread)
-                                // PDFBox can also fail with unchecked exceptions on damaged files
-                                .exceptionally(error -> Optional.empty()));
-                    }
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult visitFileFailed(final Path file, final IOException error) throws IOException {
-                    return skipUnlessRoot(directory, file, error);
-                }
-
-                @Override
-                public FileVisitResult postVisitDirectory(final Path dir, final IOException error)
-                        throws IOException {
-                    return error == null ? FileVisitResult.CONTINUE : skipUnlessRoot(directory, dir, error);
-                }
-            });
+            Files.walkFileTree(directory, new PdfFinder(directory, pdf -> reads.add(startRead(pdf))));
         } catch (final IOException e) {
             throw new UncheckedIOException(e);
         }
         return reads.stream().map(CompletableFuture::join).flatMap(Optional::stream).toList();
     }
 
-    private static FileVisitResult skipUnlessRoot(final Path root, final Path failed, final IOException error)
-            throws IOException {
-        if (failed.equals(root)) {
-            throw error;
-        }
-        return FileVisitResult.CONTINUE;
+    /**
+     * Starts reading one file in a new virtual thread.
+     *
+     * @param file the PDF file to read
+     * @return the future result of the read, empty if it fails
+     */
+    private CompletableFuture<Optional<PdfFile>> startRead(final Path file) {
+        return CompletableFuture.supplyAsync(() -> read(file), Thread::startVirtualThread)
+                // PDFBox can also fail with unchecked exceptions on damaged files
+                .exceptionally(error -> Optional.empty());
     }
 
     /**

@@ -13,4 +13,6 @@ dependencies {
     "implementation"("org.apache.pdfbox:pdfbox:3.0.7")
     // Reactive programming
     "implementation"("io.reactivex.rxjava3:rxjava:3.1.12")
+    // GUI Look and Feel
+    "implementation"("com.formdev:flatlaf:3.7")
 }

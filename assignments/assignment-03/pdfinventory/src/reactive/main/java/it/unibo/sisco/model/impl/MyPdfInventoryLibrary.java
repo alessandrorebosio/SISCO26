@@ -27,6 +27,13 @@ public class MyPdfInventoryLibrary implements PdfInventoryLibrary {
     private static final int MAX_OPEN_FILES = 64;
 
     /**
+     * Creates a reactive PDF inventory library.
+     */
+    public MyPdfInventoryLibrary() {
+        // No state is required for this implementation.
+    }
+
+    /**
      * Searches a directory tree and emits readable PDF information. The tree is
      * walked on an I/O scheduler and the files are read in parallel, so the order
      * of the results is not fixed.

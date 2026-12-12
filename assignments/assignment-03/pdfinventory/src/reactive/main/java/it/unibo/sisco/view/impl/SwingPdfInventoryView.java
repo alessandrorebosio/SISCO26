@@ -1,13 +1,15 @@
 package it.unibo.sisco.view.impl;
 
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.io.File;
 import java.util.List;
 
+import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -20,6 +22,9 @@ import javax.swing.table.TableColumnModel;
 
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.subjects.PublishSubject;
+
+import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.util.SystemFileChooser;
 import it.unibo.sisco.model.api.PdfInfo;
 import it.unibo.sisco.view.api.PdfInventoryView;
 
@@ -32,6 +37,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
 
     private static final int DEFAULT_WIDTH = 700;
     private static final int DEFAULT_HEIGHT = 450;
+    private static final int TABLE_ROW_HEIGHT = 24;
     private static final int NAME_COLUMN_WIDTH = 250;
     private static final int PATH_COLUMN_WIDTH = 500;
     private static final int PAGES_COLUMN_WIDTH = 60;
@@ -47,8 +53,13 @@ public class SwingPdfInventoryView implements PdfInventoryView {
     private final JButton stopButton = new JButton("Stop");
     private final DefaultTableModel tableModel = new DefaultTableModel(new Object[] {"File Name", "Path", "Pages"}, 0);
     private final JTable table = new JTable(tableModel);
+    private final JLabel counterLabel = new JLabel();
 
     private File selectedDirectory;
+
+    static {
+        FlatLightLaf.setup();
+    }
 
     /**
      * Creates and shows the Swing inventory window.
@@ -72,6 +83,8 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         final JScrollPane scrollPane = new JScrollPane(this.table);
 
         // Table settings
+        this.table.setRowHeight(TABLE_ROW_HEIGHT);
+        this.table.setShowHorizontalLines(true);
         this.table.getTableHeader().setResizingAllowed(true);
         this.table.getTableHeader().setReorderingAllowed(true);
         this.table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
@@ -85,17 +98,19 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         pagesColumn.setMaxWidth(PAGES_COLUMN_MAX_WIDTH);
 
         // Main Window
-        final JPanel mainPanel = new JPanel();
-        mainPanel.setLayout(new BoxLayout(mainPanel, BoxLayout.Y_AXIS));
-        mainPanel.add(topPanel);
-        mainPanel.add(scrollPane);
+        final JPanel mainPanel = new JPanel(new BorderLayout());
+        this.counterLabel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        this.updateCounter();
+        mainPanel.add(topPanel, BorderLayout.NORTH);
+        mainPanel.add(scrollPane, BorderLayout.CENTER);
+        mainPanel.add(this.counterLabel, BorderLayout.SOUTH);
 
         this.browseButton.addActionListener(e -> {
-            final JFileChooser chooser = new JFileChooser();
-            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            if (chooser.showOpenDialog(frame) == JFileChooser.APPROVE_OPTION) {
-                selectedDirectory = chooser.getSelectedFile();
-                this.pathField.setText(selectedDirectory.getAbsolutePath());
+            final SystemFileChooser chooser = new SystemFileChooser();
+            chooser.setFileSelectionMode(SystemFileChooser.DIRECTORIES_ONLY);
+            if (chooser.showOpenDialog(this.frame) == SystemFileChooser.APPROVE_OPTION) {
+                this.selectedDirectory = chooser.getSelectedFile();
+                this.pathField.setText(this.selectedDirectory.getAbsolutePath());
                 this.startButton.setEnabled(true);
             }
         });
@@ -135,7 +150,10 @@ public class SwingPdfInventoryView implements PdfInventoryView {
      */
     @Override
     public void resetView() {
-        runOnEdt(() -> this.tableModel.setRowCount(0));
+        runOnEdt(() -> {
+            this.tableModel.setRowCount(0);
+            this.updateCounter();
+        });
     }
 
     /**
@@ -145,7 +163,10 @@ public class SwingPdfInventoryView implements PdfInventoryView {
      */
     @Override
     public void addPdfItem(final PdfInfo info) {
-        runOnEdt(() -> this.addPdfTableRow(info));
+        runOnEdt(() -> {
+            this.addPdfTableRow(info);
+            this.updateCounter();
+        });
     }
 
     /**
@@ -155,7 +176,10 @@ public class SwingPdfInventoryView implements PdfInventoryView {
      */
     @Override
     public void addPdfItems(final List<PdfInfo> items) {
-        runOnEdt(() -> items.forEach(this::addPdfTableRow));
+        runOnEdt(() -> {
+            items.forEach(this::addPdfTableRow);
+            this.updateCounter();
+        });
     }
 
     /**
@@ -212,5 +236,9 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         this.tableModel.addRow(new Object[] {
             info.fileName(), info.filePath().toString(), info.pageCount(),
         });
+    }
+
+    private void updateCounter() {
+        this.counterLabel.setText("PDF found: " + this.tableModel.getRowCount());
     }
 }

@@ -38,7 +38,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
     private static final int DEFAULT_HEIGHT = 450;
     private static final int TABLE_ROW_HEIGHT = 24;
     private static final int NAME_COLUMN_WIDTH = 250;
-    private static final int PATH_COLUMN_WIDTH = 500;
+    private static final int PATH_COLUMN_WIDTH = 300;
     private static final int PAGES_COLUMN_WIDTH = 60;
     private static final int PAGES_COLUMN_MAX_WIDTH = 120;
 
@@ -50,7 +50,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
     private final JButton browseButton = new JButton("Browse...");
     private final JButton startButton = new JButton("Start");
     private final JButton stopButton = new JButton("Stop");
-    private final DefaultTableModel tableModel = new DefaultTableModel(new Object[] {"File Name", "Path", "Pages"}, 0);
+    private final DefaultTableModel tableModel = new DefaultTableModel(new Object[] {"Path", "File Name", "Pages"}, 0);
     private final JTable table = new JTable(tableModel);
     private final JLabel counterLabel = new JLabel();
 
@@ -87,10 +87,10 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         this.table.getTableHeader().setReorderingAllowed(true);
         this.table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
         final TableColumnModel columns = this.table.getColumnModel();
-        final TableColumn nameColumn = columns.getColumn(0);
-        nameColumn.setPreferredWidth(NAME_COLUMN_WIDTH);
-        final TableColumn pathColumn = columns.getColumn(1);
+        final TableColumn pathColumn = columns.getColumn(0);
         pathColumn.setPreferredWidth(PATH_COLUMN_WIDTH);
+        final TableColumn nameColumn = columns.getColumn(1);
+        nameColumn.setPreferredWidth(NAME_COLUMN_WIDTH);
         final TableColumn pagesColumn = columns.getColumn(2);
         pagesColumn.setPreferredWidth(PAGES_COLUMN_WIDTH);
         pagesColumn.setMaxWidth(PAGES_COLUMN_MAX_WIDTH);
@@ -232,7 +232,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
 
     private void addPdfTableRow(final PdfInfo info) {
         this.tableModel.addRow(new Object[] {
-            info.fileName(), info.filePath().toString(), info.pageCount(),
+            info.filePath().getParent().toString(), info.fileName(), info.pageCount(),
         });
     }
 

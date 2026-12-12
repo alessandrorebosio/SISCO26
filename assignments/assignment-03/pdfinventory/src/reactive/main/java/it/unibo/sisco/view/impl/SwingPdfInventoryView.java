@@ -15,6 +15,8 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableColumnModel;
 
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.subjects.PublishSubject;
@@ -26,15 +28,19 @@ import it.unibo.sisco.view.api.PdfInventoryView;
  */
 public class SwingPdfInventoryView implements PdfInventoryView {
 
+    private static final int DEFAULT_WIDTH = 700;
+    private static final int DEFAULT_HIEGHT = 450;
+
+
     private final PublishSubject<File> startRequests = PublishSubject.create();
     private final PublishSubject<Object> stopRequests = PublishSubject.create();
 
     private final JFrame frame = new JFrame("PDF Inventory");
     private final JTextField pathField = new JTextField();
-    private final JButton browseButton = new JButton("Sfoglia...");
+    private final JButton browseButton = new JButton("Browse...");
     private final JButton startButton = new JButton("Start");
     private final JButton stopButton = new JButton("Stop");
-    private final DefaultTableModel tableModel = new DefaultTableModel(new Object[] {"Nome file", "Percorso", "Pagine"}, 0);
+    private final DefaultTableModel tableModel = new DefaultTableModel(new Object[] {"File Name", "Path", "Pages"}, 0);
     private final JTable table = new JTable(tableModel);
 
     private File selectedDirectory;
@@ -60,6 +66,20 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         this.table.setEnabled(false);
         final JScrollPane scrollPane = new JScrollPane(this.table);
 
+        // Table settings
+        this.table.getTableHeader().setResizingAllowed(true);
+        this.table.getTableHeader().setReorderingAllowed(true);
+        this.table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+        final TableColumnModel columns = this.table.getColumnModel();
+        final TableColumn nameColumn = columns.getColumn(0);
+        nameColumn.setPreferredWidth(250);
+        final TableColumn pathColumn = columns.getColumn(1);
+        pathColumn.setPreferredWidth(500);
+        final TableColumn pagesColumn = columns.getColumn(2);
+        pagesColumn.setPreferredWidth(60);
+        pagesColumn.setMaxWidth(120);
+
+        // Main Window
         final JPanel mainPanel = new JPanel();
         mainPanel.setLayout(new BoxLayout(mainPanel, BoxLayout.Y_AXIS));
         mainPanel.add(topPanel);
@@ -79,7 +99,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         this.stopButton.addActionListener(e -> this.stopRequests.onNext(new Object()));
 
         this.frame.setContentPane(mainPanel);
-        this.frame.setSize(700, 450);
+        this.frame.setSize(DEFAULT_WIDTH, DEFAULT_HIEGHT);
         this.frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         this.frame.setLocationRelativeTo(null);
         this.frame.setVisible(true);
@@ -120,9 +140,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
      */
     @Override
     public void addPdfItem(final PdfInfo info) {
-        runOnEdt(() -> this.tableModel.addRow(
-            new Object[] {info.fileName(), info.filePath(), info.pageCount()}
-        ));
+        runOnEdt(() -> this.addPdfTableRow(info));
     }
 
     /**
@@ -132,11 +150,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
      */
     @Override
     public void addPdfItems(final List<PdfInfo> items) {
-        runOnEdt(() -> {
-            items.forEach(info -> this.tableModel.addRow(
-                new Object[] {info.fileName(), info.filePath(), info.pageCount()}
-            ));
-        });
+        runOnEdt(() -> items.forEach(this::addPdfTableRow));
     }
 
     /**
@@ -178,7 +192,7 @@ public class SwingPdfInventoryView implements PdfInventoryView {
      */
     @Override
     public void showError(final String errorMessage) {
-        runOnEdt(() -> JOptionPane.showMessageDialog(this.frame, errorMessage, "Errore", JOptionPane.ERROR_MESSAGE));
+        runOnEdt(() -> JOptionPane.showMessageDialog(this.frame, errorMessage, "Error", JOptionPane.ERROR_MESSAGE));
     }
 
     private static void runOnEdt(final Runnable action) {
@@ -187,5 +201,11 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         } else {
             SwingUtilities.invokeLater(action);
         }
+    }
+
+    private void addPdfTableRow(final PdfInfo info) {
+        this.tableModel.addRow(
+            new Object[] {info.fileName(), info.filePath(), info.pageCount()}
+        );
     }
 }

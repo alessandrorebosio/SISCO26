@@ -21,8 +21,9 @@ public final class Main {
      * @param args the command-line arguments, currently unused
      */
     public static void main(final String[] args) {
-        final PdfInventoryView vista = new SwingPdfInventoryView();
-        final PdfInventoryLibrary libreria = new MyPdfInventoryLibrary();
-        new InventoryController(libreria, vista);
+        final PdfInventoryView view = new SwingPdfInventoryView();
+        final PdfInventoryLibrary library = new MyPdfInventoryLibrary();
+        final Controller controller = new InventoryController(library, view);
+        controller.subscribe();
     }
 }

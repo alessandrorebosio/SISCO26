@@ -21,6 +21,7 @@ public class InventoryController implements Controller {
     private final PdfInventoryLibrary inventory;
     private final PdfInventoryView view;
     private Disposable currentSearch;
+    private boolean subscribed;
 
     /**
      * Creates a controller for the given inventory library and view.
@@ -33,9 +34,23 @@ public class InventoryController implements Controller {
         Preconditions.checkNotNull(view);
         this.inventory = inventory;
         this.view = view;
+    }
 
-        this.view.getStartRequests().subscribe(this::startSearch);
-        this.view.getStopRequests().subscribe(x -> this.stopSearch());
+    /**
+     * Subscribes to the view's search requests and result controls.
+     */
+    @Override
+    public synchronized void subscribe() {
+        Preconditions.checkState(!this.subscribed, "Controller already subscribed");
+        this.subscribed = true;
+        this.view.getStartRequests().subscribe(
+            this::startSearch,
+            error -> this.view.showError(error.getMessage())
+        );
+        this.view.getStopRequests().subscribe(
+            x -> this.stopSearch(),
+            error -> this.view.showError(error.getMessage())
+        );
     }
 
     /**

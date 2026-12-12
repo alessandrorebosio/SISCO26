@@ -18,7 +18,7 @@ import it.unibo.sisco.lib.core.VirtualThreadsPdfScanner;
  *
  * @author Alessandro Rebosio
  */
-@SuppressWarnings({"PMD.SystemPrintln", "PMD.DoNotTerminateVM"})
+@SuppressWarnings("PMD.SystemPrintln")
 public final class Main {
 
     private static final int DEFAULT_MAX_OPEN_FILES = 64;
@@ -28,7 +28,8 @@ public final class Main {
 
     /**
      * Starts the application, scanning the given directory for PDF files and
-     * printing the inventory.
+     * printing the inventory. Exits with status 1 if the second argument is not a
+     * positive number or the directory cannot be scanned.
      *
      * @param args the command-line arguments: optional target directory and most
      *             files open at once

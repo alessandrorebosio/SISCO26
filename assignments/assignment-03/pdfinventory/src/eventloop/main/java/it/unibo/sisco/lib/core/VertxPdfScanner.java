@@ -1,5 +1,6 @@
 package it.unibo.sisco.lib.core;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -41,21 +42,29 @@ public final class VertxPdfScanner implements PdfScanner {
     }
 
     /**
-     * Returns the PDF inventory for the given directory.
+     * Returns the PDF inventory for the given directory. Subdirectories and files
+     * that cannot be accessed or read are skipped.
      *
      * @param directory the directory to scan
-     * @return a {@link Future} that will be completed with the PDF inventory
+     * @return a {@link Future} that will be completed with the PDF inventory, or
+     *         fail if {@code directory} cannot be listed
+     * @throws NullPointerException if {@code directory} is {@code null}
      */
     @Override
     public Future<PdfInventory> getPdfInventory(final Path directory) {
         Preconditions.checkNotNull(directory, "directory cannot be null");
-        return scanDirectory(directory.toAbsolutePath().normalize().toString()).map(PdfInventory::new);
+        final String root = directory.toAbsolutePath().normalize().toString();
+        // the same canonical form that readDir uses for the entries, see scanDirectory
+        return vertx.executeBlocking(() -> new File(root).getCanonicalPath())
+                .compose(this::scanDirectory)
+                .map(PdfInventory::new);
     }
 
     /**
      * Scans the given directory recursively, returning a {@link Future} that will
      * be completed with a list of {@link PdfFile} objects representing the PDF
-     * files found.
+     * files found. An entry that fails, subdirectories included, contributes no
+     * files; the future fails only if {@code dirPath} itself cannot be listed.
      *
      * @param dirPath the path of the directory to scan
      * @return a {@link Future} that will be completed with a list of
@@ -64,6 +73,10 @@ public final class VertxPdfScanner implements PdfScanner {
     private Future<List<PdfFile>> scanDirectory(final String dirPath) {
         return fs.readDir(dirPath).compose(entries -> {
             final List<Future<List<PdfFile>>> futures = entries.stream()
+                    // readDir resolves symbolic links: a target outside this directory is a
+                    // link, which is not followed, and a target inside it is listed twice
+                    .filter(path -> Path.of(dirPath).equals(Path.of(path).getParent()))
+                    .distinct()
                     .map(path -> fs.props(path)
                             .compose(props -> inspectEntry(path, props))
                             // unreadable entry or subdirectory: skip
@@ -81,7 +94,7 @@ public final class VertxPdfScanner implements PdfScanner {
      * regular PDF files. Entries that are neither directories nor PDF files are
      * ignored.
      *
-     * @param path the path of the entry to inspect
+     * @param path  the path of the entry to inspect
      * @param props the file properties of the entry
      * @return a {@link Future} completed with the PDF files found in the entry
      */

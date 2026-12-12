@@ -93,7 +93,9 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
                 public FileVisitResult visitFile(final Path file, final BasicFileAttributes attributes) {
                     if (attributes.isRegularFile()
                             && file.toString().toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION)) {
-                        reads.add(CompletableFuture.supplyAsync(() -> read(file), Thread::startVirtualThread));
+                        reads.add(CompletableFuture.supplyAsync(() -> read(file), Thread::startVirtualThread)
+                                // PDFBox can also fail with unchecked exceptions on damaged files
+                                .exceptionally(error -> Optional.empty()));
                     }
                     return FileVisitResult.CONTINUE;
                 }

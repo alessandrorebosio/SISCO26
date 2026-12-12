@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.reactivex.rxjava3.core.FlowableEmitter;
 
 /**
@@ -14,7 +13,7 @@ import io.reactivex.rxjava3.core.FlowableEmitter;
  *
  * @author Enrico Bartocetti
  */
-public class PdfVisitor extends SimpleFileVisitor<Path> {
+class PathEmittingVisitor extends SimpleFileVisitor<Path> {
 
     private final FlowableEmitter<Path> emitter;
 
@@ -23,24 +22,8 @@ public class PdfVisitor extends SimpleFileVisitor<Path> {
      *
      * @param emitter the reactive emitter used to publish paths
      */
-    @SuppressFBWarnings(
-        value = "EI_EXPOSE_REP2",
-        justification = "The emitter is the flow sink and must remain shared with the visitor"
-    )
-    public PdfVisitor(final FlowableEmitter<Path> emitter) {
+    PathEmittingVisitor(final FlowableEmitter<Path> emitter) {
         this.emitter = emitter;
-    }
-
-    /**
-     * Continues directory traversal unless the flow has been cancelled.
-     *
-     * @param dir   the directory being visited
-     * @param attrs attributes of the directory
-     * @return the next traversal action
-     */
-    @Override
-    public FileVisitResult preVisitDirectory(final Path dir, final BasicFileAttributes attrs) {
-        return this.next();
     }
 
     /**

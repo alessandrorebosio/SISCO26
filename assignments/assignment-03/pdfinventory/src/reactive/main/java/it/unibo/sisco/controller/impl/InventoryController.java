@@ -63,8 +63,7 @@ public class InventoryController implements Controller {
      *
      * @param directory the directory to search
      */
-    @Override
-    public synchronized void startSearch(final File directory) {
+    private synchronized void startSearch(final File directory) {
         this.stopSearch();
         this.view.resetView();
         this.view.notifyStarted();
@@ -73,7 +72,10 @@ public class InventoryController implements Controller {
             .filter(batch -> !batch.isEmpty())
             .subscribe(
                 this.view::addPdfItems,
-                error -> this.view.showError(error.getMessage()),
+                error -> {
+                    this.view.showError(String.valueOf(error.getMessage()));
+                    this.view.notifyCompleted();
+                },
                 this.view::notifyCompleted
             );
     }
@@ -81,8 +83,7 @@ public class InventoryController implements Controller {
     /**
      * Stops the active search and updates the view.
      */
-    @Override
-    public synchronized void stopSearch() {
+    private synchronized void stopSearch() {
         if (this.currentSearch != null && !this.currentSearch.isDisposed()) {
             this.currentSearch.dispose();
             this.view.notifyStopped();

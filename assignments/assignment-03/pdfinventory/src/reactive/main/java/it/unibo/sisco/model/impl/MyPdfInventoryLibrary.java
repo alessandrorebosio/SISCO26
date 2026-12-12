@@ -58,7 +58,7 @@ public class MyPdfInventoryLibrary implements PdfInventoryLibrary {
     private static Flowable<Path> findFiles(final Path directory) {
         return Flowable.<Path>create(emitter -> {
             try {
-                Files.walkFileTree(directory, new PdfVisitor(emitter));
+                Files.walkFileTree(directory, new PathEmittingVisitor(emitter));
                 emitter.onComplete();
             } catch (final IOException e) {
                 emitter.tryOnError(e);
@@ -75,14 +75,11 @@ public class MyPdfInventoryLibrary implements PdfInventoryLibrary {
      *         read
      */
     private static Maybe<PdfInfo> readPdf(final Path path) {
-        return Maybe.create(emitter -> {
+        return Maybe.fromCallable(() -> {
             try (PDDocument document = Loader.loadPDF(path.toFile())) {
-                emitter.onSuccess(new PdfInfo(path.toAbsolutePath(), document.getNumberOfPages()));
-            } catch (final IOException e) {
-                // unreadable, corrupted or encrypted PDF: skip
-                emitter.onComplete();
+                return new PdfInfo(path.toAbsolutePath(), document.getNumberOfPages());
             }
-        });
+        }).onErrorComplete(); // unreadable, corrupted or encrypted PDF: skip
     }
 
 }

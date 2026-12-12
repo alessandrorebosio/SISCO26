@@ -1,7 +1,6 @@
 package it.unibo.sisco.view.impl;
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.io.File;
 import java.util.List;
 
@@ -76,7 +75,6 @@ public class SwingPdfInventoryView implements PdfInventoryView {
         topPanel.add(this.browseButton);
         topPanel.add(this.startButton);
         topPanel.add(this.stopButton);
-        topPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, this.pathField.getPreferredSize().height));
 
         // Table view
         this.table.setEnabled(false);

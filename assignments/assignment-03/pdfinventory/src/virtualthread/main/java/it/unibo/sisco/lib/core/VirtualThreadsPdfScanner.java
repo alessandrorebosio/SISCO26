@@ -15,8 +15,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 
 import com.google.common.base.Preconditions;
 
-import it.unibo.sisco.lib.api.PdfFile;
-import it.unibo.sisco.lib.api.PdfInventory;
+import it.unibo.sisco.lib.api.PdfInfo;
 import it.unibo.sisco.lib.api.PdfScanner;
 
 /**
@@ -65,10 +64,9 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      * @throws NullPointerException if {@code directory} is {@code null}
      */
     @Override
-    public CompletableFuture<PdfInventory> getPdfInventory(final Path directory) {
+    public CompletableFuture<List<PdfInfo>> getPdfInventory(final Path directory) {
         Preconditions.checkNotNull(directory, "directory must not be null");
-        return CompletableFuture.supplyAsync(() -> new PdfInventory(
-                scan(directory.toAbsolutePath().normalize())),
+        return CompletableFuture.supplyAsync(() -> scan(directory.toAbsolutePath().normalize()),
                 Thread::startVirtualThread);
     }
 
@@ -81,8 +79,8 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      * @param directory the root of the tree
      * @return the PDF files that could be read
      */
-    private List<PdfFile> scan(final Path directory) {
-        final List<CompletableFuture<Optional<PdfFile>>> reads = new ArrayList<>();
+    private List<PdfInfo> scan(final Path directory) {
+        final List<CompletableFuture<Optional<PdfInfo>>> reads = new ArrayList<>();
         try {
             Files.walkFileTree(directory, new PdfFinder(directory, pdf -> reads.add(startRead(pdf))));
         } catch (final IOException e) {
@@ -97,7 +95,7 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      * @param file the PDF file to read
      * @return the future result of the read, empty if it fails
      */
-    private CompletableFuture<Optional<PdfFile>> startRead(final Path file) {
+    private CompletableFuture<Optional<PdfInfo>> startRead(final Path file) {
         return CompletableFuture.supplyAsync(() -> read(file), Thread::startVirtualThread)
                 // PDFBox can also fail with unchecked exceptions on damaged files
                 .exceptionally(error -> Optional.empty());
@@ -110,10 +108,10 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      * @param file the PDF file to read
      * @return the file with its pages, or empty if it is not a valid PDF
      */
-    private Optional<PdfFile> read(final Path file) {
+    private Optional<PdfInfo> read(final Path file) {
         this.openFiles.acquireUninterruptibly();
         try (PDDocument document = Loader.loadPDF(file.toFile())) {
-            return Optional.of(new PdfFile(file, document.getNumberOfPages()));
+            return Optional.of(new PdfInfo(file, document.getNumberOfPages()));
         } catch (final IOException e) {
             return Optional.empty();
         } finally {

@@ -26,26 +26,7 @@ La libreria separa il contratto pubblico dall'implementazione (\cref{fig:virtual
 
 \begin{figure}[H]
   \centering
-  \begin{tikzpicture}[
-      box/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.8cm,
-        inner xsep=6pt, font=\ttfamily\small},
-      pkg/.style={draw, dashed, rounded corners=4pt, inner sep=10pt},
-      gen/.style={-{Triangle[open, length=7pt, width=7pt]}, dashed},
-      use/.style={-{Stealth}, thick}]
-    \node[box] (scanner) {\shortstack{\textit{\small interface}\\PdfScanner}};
-    \node[box, right=1.6cm of scanner] (inv) {\shortstack{\textit{\small record}\\PdfInventory}};
-    \node[box, right=1.2cm of inv] (file) {\shortstack{\textit{\small record}\\PdfFile}};
-    \node[box, below=1.2cm of inv] (impl) {VirtualThreadsPdfScanner};
-    \node[box, fill=white, left=0.8cm of impl] (sem) {java.util.concurrent.Semaphore};
-    \node[pkg, fit=(scanner)(inv)(file), label={[font=\ttfamily\small]above:lib.api}] {};
-    \node[box, right=0.8cm of impl] (finder) {PdfFinder};
-    \node[pkg, fit=(impl)(finder), label={[font=\ttfamily\small]below:lib.core}] {};
-    \draw[use] (impl) -- node[above, font=\small] {uses} (finder);
-    \draw[gen] (impl) -- (scanner);
-    \draw[use] (impl) -- node[above, font=\small] {uses} (sem);
-    \draw[use] (scanner) -- node[above, font=\small] {creates} (inv);
-    \draw[use] (inv) -- node[above, font=\small] {0..*} (file);
-  \end{tikzpicture}
+  \includegraphics[width=0.9\textwidth]{pdf/VirtualThread_UML}
   \caption{Struttura della libreria nella versione con virtual thread.}
   \label{fig:virtual_struttura}
 \end{figure}

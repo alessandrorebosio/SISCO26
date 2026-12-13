@@ -92,18 +92,18 @@ Un file che non è un PDF valido e una sottocartella non leggibile vengono esclu
 % ======================================================
 \section{Programma di esempio}
 Il programma di esempio riceve la directory da visitare e, facoltativamente, il numero massimo di file aperti (64 di default): \texttt{java -jar virtualthread-1.0.0.jar [directory] [maxOpenFiles]}.
-Attende l'inventario con \texttt{join()}, nello stile bloccante dei virtual thread, e stampa per ogni PDF nome, directory e pagine, in colonne allineate; senza l'attesa la JVM terminerebbe subito, perché i virtual thread sono \emph{daemon}.
+Attende l'inventario con \texttt{join()}, nello stile bloccante dei virtual thread, e stampa per ogni PDF percorso e numero di pagine; senza l'attesa la JVM terminerebbe subito, perché i virtual thread sono \emph{daemon}.
 Ad esempio, sulla cartella degli assignment del corso produce (percorsi abbreviati):
 \begin{lstlisting}[style=terminal, basicstyle=\ttfamily\fontsize{8.6}{10.5}\selectfont]
 $ java -jar virtualthread-1.0.0.jar .
 @@Found 7 PDF files:
-@@report.pdf           .../assignments/assignment-01/docs/out           12 pagine
-@@report.pdf           .../assignments/assignment-03/docs/out           11 pagine
-@@report-lite.pdf      .../assignments/assignment-02/docs/out           12 pagine
-@@report.pdf           .../assignments/assignment-02/docs/out           18 pagine
-@@MVC_UML.pdf          .../assignments/assignment-02/docs/resources      1 pagine
-@@FSM_Controller.pdf   .../assignments/assignment-02/docs/resources      1 pagine
-@@NBodySimulation.pdf  .../assignments/assignment-02/docs/resources      1 pagine
+@@.../assignments/assignment-01/docs/out/report.pdf                            12 pages
+@@.../assignments/assignment-03/docs/out/report.pdf                            11 pages
+@@.../assignments/assignment-02/docs/out/report-lite.pdf                       12 pages
+@@.../assignments/assignment-02/docs/out/report.pdf                            18 pages
+@@.../assignments/assignment-02/docs/resources/MVC_UML.pdf                      1 pages
+@@.../assignments/assignment-02/docs/resources/FSM_Controller.pdf               1 pages
+@@.../assignments/assignment-02/docs/resources/NBodySimulation.pdf              1 pages
 \end{lstlisting}
 
 % ======================================================

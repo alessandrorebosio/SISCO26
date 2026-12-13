@@ -43,38 +43,39 @@ Ogni sottocartella avvia una nuova catena di \texttt{Future}, mentre ogni PDF vi
 \begin{figure}[H]
   \centering
   \begin{tikzpicture}[x=1cm, y=0.75cm,
-      loopbar/.style={fill=blue!25, draw=blue!60!black},
-      workerbar/.style={fill=orange!35, draw=orange!70!black},
+      work/.style={fill=blue!25, draw=blue!60!black},
+      readbar/.style={fill=orange!35, draw=orange!70!black},
       done/.style={fill=green!25, draw=green!50!black},
-      idle/.style={densely dotted, thick, gray},
-      event/.style={-{Stealth}, gray}]
+      wait/.style={densely dotted, thick, gray},
+      spawn/.style={-{Stealth}, gray}]
     % labels
     \foreach \y/\name in {0/main, -1/event loop, -2/worker 1, -3/worker 2, -4/worker 3}
       \node[anchor=east, font=\small] at (-0.2, \y) {\name};
     % main: register callback, terminates immediately without blocking
-    \draw[loopbar] (0, -0.2) rectangle (0.7, 0.2);
-    \draw[event] (0.7, -0.2) -- (0.9, -0.8);
+    \draw[work] (0, -0.2) rectangle (0.7, 0.2);
+    \draw[spawn] (0.7, -0.2) -- (0.9, -0.8);
     % event loop: readDir/props, dispatch blocking, idle, Future.all callback
-    \draw[loopbar] (0.9, -1.2) rectangle (2.6, -0.8);
-    \draw[idle] (2.6, -1) -- (5.2, -1);
-    \draw[loopbar] (5.2, -1.2) rectangle (5.6, -0.8);
-    \draw[idle] (5.6, -1) -- (6.8, -1);
-    \draw[loopbar] (6.8, -1.2) rectangle (7.2, -0.8);
-    \draw[idle] (7.2, -1) -- (8.2, -1);
+    \draw[work] (0.9, -1.2) rectangle (2.6, -0.8);
+    \draw[wait] (2.6, -1) -- (5.2, -1);
+    \draw[done] (5.2, -1.2) rectangle (5.6, -0.8);
+    \draw[wait] (5.6, -1) -- (6.8, -1);
+    \draw[done] (6.8, -1.2) rectangle (7.2, -0.8);
+    \draw[wait] (7.2, -1) -- (8.2, -1);
     \draw[done] (8.2, -1.2) rectangle (9.6, -0.8);
     % workers: executeBlocking PDFBox
     \foreach \y/\s/\e in {-2/1.5/5.2, -3/1.9/6.8, -4/2.3/8.2} {
-      \draw[event] (\s, -1.2) -- (\s, \y+0.2);
-      \draw[workerbar] (\s, \y-0.2) rectangle (\e, \y+0.2);
-      \draw[event] (\e, \y+0.2) -- (\e, -1.2);
+      \draw[spawn] (\s, -1.2) -- (\s, \y+0.2);
+      \draw[readbar] (\s, \y-0.2) rectangle (\e, \y+0.2);
+      \draw[spawn] (\e, \y+0.2) -- (\e, -1.2);
     }
     % Future.all marker
     \draw[dashed, thick] (8.2, 0.7) node[above, font=\ttfamily\small] {Future.all} -- (8.2, -4.5);
     % legend
     \begin{scope}[shift={(0.1, -5.4)}, font=\small]
-      \draw[loopbar] (0, -0.15) rectangle (0.5, 0.15); \node[anchor=west] at (0.6, 0) {event-loop};
-      \draw[workerbar] (2.6, -0.15) rectangle (3.1, 0.15); \node[anchor=west] at (3.2, 0) {PDF parsing};
-      \draw[done] (5.7, -0.15) rectangle (6.2, 0.15); \node[anchor=west] at (6.3, 0) {aggregation};
+      \draw[work] (0, -0.15) rectangle (0.5, 0.15); \node[anchor=west] at (0.6, 0) {visit};
+      \draw[readbar] (2.1, -0.15) rectangle (2.6, 0.15); \node[anchor=west] at (2.7, 0) {PDF read};
+      \draw[done] (5.4, -0.15) rectangle (5.9, 0.15); \node[anchor=west] at (6.0, 0) {result};
+      \draw[wait] (8.0, 0) -- (8.5, 0); \node[anchor=west] at (8.6, 0) {waiting};
     \end{scope}
   \end{tikzpicture}
   \caption{Scansione di tre PDF: l'event-loop affida le letture ai worker, che lavorano in parallelo, e reagisce a ogni lettura completata fino a \texttt{Future.all}.}

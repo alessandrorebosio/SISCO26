@@ -1,7 +1,9 @@
 package it.unibo.sisco;
 
 import java.nio.file.Path;
+import java.util.List;
 
+import it.unibo.sisco.lib.api.PdfInfo;
 import it.unibo.sisco.lib.core.VirtualThreadsPdfScanner;
 
 /**
@@ -30,7 +32,9 @@ public final class Main {
         final Path directory = Path.of(args.length > 0 ? args[0] : ".");
         final int maxOpenFiles = args.length > 1 ? Integer.parseInt(args[1]) : DEFAULT_MAX_OPEN_FILES;
 
-        final var files = new VirtualThreadsPdfScanner(maxOpenFiles).getPdfInventory(directory).join();
+        final List<PdfInfo> files = new VirtualThreadsPdfScanner(maxOpenFiles)
+                .getPdfInventory(directory)
+                .join();
 
         System.out.println("Found " + files.size() + " PDF files:");
         files.forEach(pdf -> System.out.printf("%-200s %3d pages%n", pdf.path(), pdf.pages()));

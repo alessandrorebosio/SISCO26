@@ -58,32 +58,32 @@ L'effetto del parallelismo tra i thread è riportato nella \cref{fig:reactive_pi
       done/.style={fill=green!25, draw=green!50!black},
       wait/.style={densely dotted, thick, gray},
       spawn/.style={-{Stealth}, gray}]
-    % etichette dei thread
-    \foreach \y/\name in {0/EDT, -1/scansione, -2/lettura 1, -3/lettura 2, -4/lettura 3, -5/lettura 4}
+    % thread labels
+    \foreach \y/\name in {0/EDT, -1/scan, -2/read 1, -3/read 2, -4/read 3, -5/read 4}
       \node[anchor=east, font=\small] at (-0.2, \y) {\name};
-    % EDT: sottoscrizione, poi libero
+    % EDT: subscribe, idle, last update of the view
     \draw[work] (0, -0.2) rectangle (0.6, 0.2);
-    \node[anchor=west, font=\scriptsize, gray] at (0.8, 0) {EDT libero};
+    \draw[wait] (0.6, 0) -- (8.7, 0);
+    \draw[done] (8.7, -0.2) rectangle (9.9, 0.2);
     \draw[spawn] (0.6, -0.2) -- (0.8, -0.8);
-    % scansione: visita l'albero ed emette i percorsi
+    % scan: visit the tree and emit the paths, then idle
     \draw[work] (0.8, -1.2) rectangle (2.6, -0.8);
-    % letture: percorso emesso, attesa di uno slot, lettura, risultato
+    \draw[wait] (2.6, -1) -- (8.7, -1);
+    % readers: path emitted, wait for a slot, read, emit the result
     \foreach \y/\s/\a/\e in {-2/1.0/1.0/4.6, -3/1.4/1.4/3.6, -4/1.8/3.6/6.6, -5/2.2/4.6/8.4} {
       \draw[spawn] (\s, -1.2) -- (\s, \y+0.2);
       \draw[wait] (\s, \y) -- (\a, \y);
       \draw[readbar] (\a, \y-0.2) rectangle (\e, \y+0.2);
       \draw[done] (\e, \y-0.2) rectangle (\e+0.3, \y+0.2);
     }
-    \node[anchor=west, font=\scriptsize, gray] at (2.3, -4.42) {in coda};
-    \node[anchor=west, font=\scriptsize, gray] at (2.4, -5.42) {in coda};
-    % completamento
-    \draw[dashed, thick] (8.7, 0.7) node[above, font=\small] {completamento} -- (8.7, -5.5);
-    % legenda
+    % completion
+    \draw[dashed, thick] (8.7, 0.7) node[above, font=\ttfamily\small] {onComplete} -- (8.7, -5.5);
+    % legend
     \begin{scope}[shift={(0.1, -6.4)}, font=\small]
-      \draw[work] (0, -0.15) rectangle (0.5, 0.15); \node[anchor=west] at (0.6, 0) {visita};
-      \draw[readbar] (2.1, -0.15) rectangle (2.6, 0.15); \node[anchor=west] at (2.7, 0) {lettura PDF};
-      \draw[done] (5.4, -0.15) rectangle (5.9, 0.15); \node[anchor=west] at (6.0, 0) {risultato};
-      \draw[wait] (8.0, 0) -- (8.5, 0); \node[anchor=west] at (8.6, 0) {attesa};
+      \draw[work] (0, -0.15) rectangle (0.5, 0.15); \node[anchor=west] at (0.6, 0) {visit};
+      \draw[readbar] (2.1, -0.15) rectangle (2.6, 0.15); \node[anchor=west] at (2.7, 0) {PDF read};
+      \draw[done] (5.4, -0.15) rectangle (5.9, 0.15); \node[anchor=west] at (6.0, 0) {result};
+      \draw[wait] (8.0, 0) -- (8.5, 0); \node[anchor=west] at (8.6, 0) {waiting};
     \end{scope}
   \end{tikzpicture}
   \caption{Scansione di quattro PDF con al massimo due letture in parallelo (nel codice il limite è 64): la visita trova i percorsi molto più in fretta di quanto vengano letti, e le letture 3 e 4 restano in coda finché \texttt{flatMapMaybe} non richiede nuovi percorsi.}
@@ -119,7 +119,7 @@ L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizz
                     minimum height=0.7cm, font=\small, inner sep=5pt},
       ui/.style={fill=purple!25, draw=purple!60!black,
                  minimum height=0.7cm, font=\small, inner sep=5pt},
-      none/.style={rounded corners=2pt, densely dotted, thick, gray, text=gray,
+      none/.style={rounded corners=2pt, fill=white, draw=gray, densely dotted, thick, text=gray,
                    minimum height=0.7cm, font=\small, inner sep=5pt},
       bound/.style={dashed, gray},
       spawn/.style={-{Stealth}, gray}]
@@ -133,7 +133,7 @@ L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizz
     \draw[gray!50] (0, 2) -- (12.2, 2);
 
     % window boundaries and closing reason
-    \foreach \x/\why in {0/{}, 4/{200 ms}, 8/{200 ms}, 11.5/{50 elementi}} {
+    \foreach \x/\why in {0/{}, 4/{200 ms}, 8/{200 ms}, 11.5/{50 items}} {
       \draw[bound] (\x, 2.6) -- (\x, -0.6);
       \node[font=\scriptsize, gray, anchor=south] at (\x, 2.65) {\why};
     }
@@ -144,19 +144,19 @@ L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizz
 
     % buffer lane: emitted lists
     \node[batch] at (4, 0)    {3 PDF};
-    \node[none]  at (8, 0)    {vuoto};
+    \node[none]  at (8, 0)    {empty};
     \node[batch] at (11.5, 0) {50 PDF};
 
     % EDT lane: one update per non-empty batch
     \draw[spawn] (4, -0.4) -- (4, -1.6);
     \node[ui] at (4, -2) {\texttt{addPdfItems}};
     \node[gray, font=\small] at (8, -1) {$\times$};
-    \node[gray, font=\scriptsize, anchor=west] at (8.2, -1) {scartato da \texttt{filter}};
+    \node[gray, font=\scriptsize, anchor=west] at (8.2, -1) {discarded by \texttt{filter}};
     \draw[spawn] (11.5, -0.4) -- (11.5, -1.6);
     \node[ui] at (11.5, -2) {\texttt{addPdfItems}};
 
     % time axis
-    \draw[-{Stealth}, gray] (0, -3) -- (12.6, -3) node[right, font=\scriptsize] {tempo};
+    \draw[-{Stealth}, gray] (0, -3) -- (12.6, -3) node[right, font=\scriptsize] {time};
   \end{tikzpicture}}
   \caption{Raggruppamento dei risultati con \texttt{buffer(200 ms, 50)}: ogni finestra produce un pacchetto allo scadere del tempo o al raggiungimento di 50 elementi (e uno finale al completamento). I pacchetti vuoti vengono scartati dal \texttt{filter}, e la vista viene aggiornata una sola volta per pacchetto.}
   \label{fig:reactive_updates}

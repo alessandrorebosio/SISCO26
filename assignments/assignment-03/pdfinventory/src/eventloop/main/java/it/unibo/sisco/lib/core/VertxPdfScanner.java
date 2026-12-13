@@ -14,8 +14,7 @@ import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.file.FileProps;
 import io.vertx.core.file.FileSystem;
-import it.unibo.sisco.lib.api.PdfFile;
-import it.unibo.sisco.lib.api.PdfInventory;
+import it.unibo.sisco.lib.api.PdfInfo;
 import it.unibo.sisco.lib.api.PdfScanner;
 
 /**
@@ -51,28 +50,27 @@ public final class VertxPdfScanner implements PdfScanner {
      * @throws NullPointerException if {@code directory} is {@code null}
      */
     @Override
-    public Future<PdfInventory> getPdfInventory(final Path directory) {
+    public Future<List<PdfInfo>> getPdfInventory(final Path directory) {
         Preconditions.checkNotNull(directory, "directory cannot be null");
         final String root = directory.toAbsolutePath().normalize().toString();
         // the same canonical form that readDir uses for the entries, see scanDirectory
         return vertx.executeBlocking(() -> new File(root).getCanonicalPath())
-                .compose(this::scanDirectory)
-                .map(PdfInventory::new);
+                .compose(this::scanDirectory);
     }
 
     /**
      * Scans the given directory recursively, returning a {@link Future} that will
-     * be completed with a list of {@link PdfFile} objects representing the PDF
+     * be completed with a list of {@link PdfInfo} objects representing the PDF
      * files found. An entry that fails, subdirectories included, contributes no
      * files; the future fails only if {@code dirPath} itself cannot be listed.
      *
      * @param dirPath the path of the directory to scan
      * @return a {@link Future} that will be completed with a list of
-     *         {@link PdfFile} objects
+     *         {@link PdfInfo} objects
      */
-    private Future<List<PdfFile>> scanDirectory(final String dirPath) {
+    private Future<List<PdfInfo>> scanDirectory(final String dirPath) {
         return fs.readDir(dirPath).compose(entries -> {
-            final List<Future<List<PdfFile>>> futures = entries.stream()
+            final List<Future<List<PdfInfo>>> futures = entries.stream()
                     // readDir resolves symbolic links: a target outside this directory is a
                     // link, which is not followed, and a target inside it is listed twice
                     .filter(path -> Path.of(dirPath).equals(Path.of(path).getParent()))
@@ -98,7 +96,7 @@ public final class VertxPdfScanner implements PdfScanner {
      * @param props the file properties of the entry
      * @return a {@link Future} completed with the PDF files found in the entry
      */
-    private Future<List<PdfFile>> inspectEntry(final String path, final FileProps props) {
+    private Future<List<PdfInfo>> inspectEntry(final String path, final FileProps props) {
         if (props.isDirectory()) {
             return scanDirectory(path);
         }
@@ -110,17 +108,17 @@ public final class VertxPdfScanner implements PdfScanner {
 
     /**
      * Inspects the given PDF file to determine its number of pages, returning a
-     * {@link Future} that will be completed with a {@link PdfFile} object. The
+     * {@link Future} that will be completed with a {@link PdfInfo} object. The
      * blocking read runs on the worker pool without ordering, so several files
      * are read at the same time, up to the size of the pool.
      *
      * @param filePath the path to the PDF file
-     * @return a {@link Future} that will be completed with a {@link PdfFile} object
+     * @return a {@link Future} that will be completed with a {@link PdfInfo} object
      */
-    private Future<PdfFile> inspectPdfFile(final Path filePath) {
+    private Future<PdfInfo> inspectPdfFile(final Path filePath) {
         return vertx.executeBlocking(() -> {
             try (PDDocument document = Loader.loadPDF(filePath.toFile())) {
-                return new PdfFile(filePath.toAbsolutePath(), document.getNumberOfPages());
+                return new PdfInfo(filePath.toAbsolutePath(), document.getNumberOfPages());
             }
         }, false);
     }

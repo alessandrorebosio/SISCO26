@@ -11,7 +11,7 @@ import com.google.common.base.Preconditions;
  * @param path  the location of the file in the file system
  * @param pages the number of pages of the file
  */
-public record PdfFile(Path path, int pages) {
+public record PdfInfo(Path path, int pages) {
 
     /**
      * Creates a PDF file entry, checking its components.
@@ -21,7 +21,7 @@ public record PdfFile(Path path, int pages) {
      * @throws NullPointerException     if {@code path} is {@code null}
      * @throws IllegalArgumentException if {@code pages} is negative
      */
-    public PdfFile {
+    public PdfInfo {
         Preconditions.checkNotNull(path, "path must not be null");
         Preconditions.checkArgument(pages >= 0, "pages must not be negative");
     }

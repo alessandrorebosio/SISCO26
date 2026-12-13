@@ -1,6 +1,7 @@
 package it.unibo.sisco.lib.api;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import io.vertx.core.Future;
 
@@ -21,5 +22,5 @@ public interface PdfScanner {
      * @return a future completed with the inventory when every PDF file has been
      *         read
      */
-    Future<PdfInventory> getPdfInventory(Path directory);
+    Future<List<PdfInfo>> getPdfInventory(Path directory);
 }

@@ -13,6 +13,14 @@ Per separare la logica di ricerca dall'interfaccia grafica è stato adottato il 
 
 La vista espone due flussi \texttt{Observable} distinti, su cui vengono pubblicati gli eventi di start (con la cartella da analizzare) e di stop generati dall'utente tramite l'interfaccia, e a cui il controller si sottoscrive.
 Alla ricezione di una notifica su uno di questi flussi, il controller invoca il corrispondente metodo di inizio o fine scansione, implementato secondo il paradigma reattivo.
+La struttura complessiva delle classi è riportata in \cref{fig:reactive_uml}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{pdf/Reactive_UML}
+  \caption{Diagramma delle classi semplificato della versione reattiva.}
+  \label{fig:reactive_uml}
+\end{figure}
 
 
 % ======================================================
@@ -20,6 +28,7 @@ Alla ricezione di una notifica su uno di questi flussi, il controller invoca il 
 % 4.2 - LIBRARY STRUCTURE
 %
 % ======================================================
+\clearpage
 \section{Struttura della libreria}
 La libreria è concentrata nella classe \texttt{MyPdfInventoryLibrary}, che espone il solo metodo \texttt{getPdfInventory(directory)}.
 Il metodo restituisce un \texttt{Flowable} di \texttt{PdfInfo}, il record che contiene percorso e numero di pagine di un PDF.
@@ -39,23 +48,119 @@ Il metodo costruisce una pipeline composta da tre fasi:
 \end{itemize}
 
 Essendo le letture parallele, l'ordine in cui i risultati vengono emessi non è garantito.
+L'effetto del parallelismo tra i thread è riportato nella \cref{fig:reactive_pipeline}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[x=1cm, y=0.75cm,
+      work/.style={fill=blue!25, draw=blue!60!black},
+      readbar/.style={fill=orange!35, draw=orange!70!black},
+      done/.style={fill=green!25, draw=green!50!black},
+      wait/.style={densely dotted, thick, gray},
+      spawn/.style={-{Stealth}, gray}]
+    % etichette dei thread
+    \foreach \y/\name in {0/EDT, -1/scansione, -2/lettura 1, -3/lettura 2, -4/lettura 3, -5/lettura 4}
+      \node[anchor=east, font=\small] at (-0.2, \y) {\name};
+    % EDT: sottoscrizione, poi libero
+    \draw[work] (0, -0.2) rectangle (0.6, 0.2);
+    \node[anchor=west, font=\scriptsize, gray] at (0.8, 0) {EDT libero};
+    \draw[spawn] (0.6, -0.2) -- (0.8, -0.8);
+    % scansione: visita l'albero ed emette i percorsi
+    \draw[work] (0.8, -1.2) rectangle (2.6, -0.8);
+    % letture: percorso emesso, attesa di uno slot, lettura, risultato
+    \foreach \y/\s/\a/\e in {-2/1.0/1.0/4.6, -3/1.4/1.4/3.6, -4/1.8/3.6/6.6, -5/2.2/4.6/8.4} {
+      \draw[spawn] (\s, -1.2) -- (\s, \y+0.2);
+      \draw[wait] (\s, \y) -- (\a, \y);
+      \draw[readbar] (\a, \y-0.2) rectangle (\e, \y+0.2);
+      \draw[done] (\e, \y-0.2) rectangle (\e+0.3, \y+0.2);
+    }
+    \node[anchor=west, font=\scriptsize, gray] at (2.3, -4.42) {in coda};
+    \node[anchor=west, font=\scriptsize, gray] at (2.4, -5.42) {in coda};
+    % completamento
+    \draw[dashed, thick] (8.7, 0.7) node[above, font=\small] {completamento} -- (8.7, -5.5);
+    % legenda
+    \begin{scope}[shift={(0.1, -6.4)}, font=\small]
+      \draw[work] (0, -0.15) rectangle (0.5, 0.15); \node[anchor=west] at (0.6, 0) {visita};
+      \draw[readbar] (2.1, -0.15) rectangle (2.6, 0.15); \node[anchor=west] at (2.7, 0) {lettura PDF};
+      \draw[done] (5.4, -0.15) rectangle (5.9, 0.15); \node[anchor=west] at (6.0, 0) {risultato};
+      \draw[wait] (8.0, 0) -- (8.5, 0); \node[anchor=west] at (8.6, 0) {attesa};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Scansione di quattro PDF con al massimo due letture in parallelo (nel codice il limite è 64): la visita trova i percorsi molto più in fretta di quanto vengano letti, e le letture 3 e 4 restano in coda finché \texttt{flatMapMaybe} non richiede nuovi percorsi.}
+  \label{fig:reactive_pipeline}
+\end{figure}
 
 % ======================================================
 %
 % 4.3 - INVENTORY UPDATES
 %
 % ======================================================
+\needspace{4\baselineskip}
 \section{Aggiornamenti dell'inventario}
 Il controller, durante la sottoscrizione al canale \texttt{Observable}, definisce come handler dei messaggi il metodo \texttt{startSearch(directory)}.
 Inizialmente interrompe un'eventuale scansione precedentemente avviata e pulisce la vista, per poi iniziare l'effettiva ricerca dei PDF.
 Richiede alla libreria implementata il \texttt{Flowable<PdfInfo>} descritto in precedenza, su cui esegue successivamente:
 \begin{itemize}
     \item \texttt{buffer}: raggruppa i \texttt{PdfInfo} in pacchetti da 50 oggetti (o meno nel caso scada il timeout di 200 millisecondi) per non intasare di aggiornamenti la vista;
-    \item \texttt{filter}: filtra i batch vuoti, ottenuti nel caso in cui scade il timeout senza aver trovato alcun PDF;
+    \item \texttt{filter}: filtra i pacchetti vuoti, ottenuti nel caso in cui scade il timeout senza aver trovato alcun PDF;
     \item \texttt{subscribe}: fa partire effettivamente il canale \texttt{Flowable}, specificando come handler di ricezione, errore e fine ricerca gli appositi metodi di aggiornamento della vista.
 \end{itemize}
+Il raggruppamento dei risultati in pacchetti è illustrato in \cref{fig:reactive_updates}.
 
 L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizzato in un attributo del controller, così da permettere l'interruzione della produzione di oggetti nel canale \texttt{Flowable}.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{0.9\textwidth}{!}{%
+  \begin{tikzpicture}[x=1cm, y=1cm,
+      res/.style={circle, fill=green!35, draw=green!50!black,
+                  minimum size=0.28cm, inner sep=0pt},
+      batch/.style={rounded corners=2pt, fill=blue!20, draw=blue!60!black,
+                    minimum height=0.7cm, font=\small, inner sep=5pt},
+      ui/.style={fill=purple!25, draw=purple!60!black,
+                 minimum height=0.7cm, font=\small, inner sep=5pt},
+      none/.style={rounded corners=2pt, densely dotted, thick, gray, text=gray,
+                   minimum height=0.7cm, font=\small, inner sep=5pt},
+      bound/.style={dashed, gray},
+      spawn/.style={-{Stealth}, gray}]
+
+    % lane labels
+    \node[anchor=east, font=\small] at (-0.3, 2)  {\texttt{readPdf}};
+    \node[anchor=east, font=\small] at (-0.3, 0)  {\texttt{buffer}};
+    \node[anchor=east, font=\small] at (-0.3, -2) {EDT};
+
+    % upstream lane
+    \draw[gray!50] (0, 2) -- (12.2, 2);
+
+    % window boundaries and closing reason
+    \foreach \x/\why in {0/{}, 4/{200 ms}, 8/{200 ms}, 11.5/{50 elementi}} {
+      \draw[bound] (\x, 2.6) -- (\x, -0.6);
+      \node[font=\scriptsize, gray, anchor=south] at (\x, 2.65) {\why};
+    }
+
+    % results arriving: window 1 (3 items), window 2 (none), window 3 (50 items)
+    \foreach \x in {0.8, 1.9, 3.1} \node[res] at (\x, 2) {};
+    \foreach \x in {8.3, 8.6, ..., 11.3} \node[res] at (\x, 2) {};
+
+    % buffer lane: emitted lists
+    \node[batch] at (4, 0)    {3 PDF};
+    \node[none]  at (8, 0)    {vuoto};
+    \node[batch] at (11.5, 0) {50 PDF};
+
+    % EDT lane: one update per non-empty batch
+    \draw[spawn] (4, -0.4) -- (4, -1.6);
+    \node[ui] at (4, -2) {\texttt{addPdfItems}};
+    \node[gray, font=\small] at (8, -1) {$\times$};
+    \node[gray, font=\scriptsize, anchor=west] at (8.2, -1) {scartato da \texttt{filter}};
+    \draw[spawn] (11.5, -0.4) -- (11.5, -1.6);
+    \node[ui] at (11.5, -2) {\texttt{addPdfItems}};
+
+    % time axis
+    \draw[-{Stealth}, gray] (0, -3) -- (12.6, -3) node[right, font=\scriptsize] {tempo};
+  \end{tikzpicture}}
+  \caption{Raggruppamento dei risultati con \texttt{buffer(200 ms, 50)}: ogni finestra produce un pacchetto allo scadere del tempo o al raggiungimento di 50 elementi (e uno finale al completamento). I pacchetti vuoti vengono scartati dal \texttt{filter}, e la vista viene aggiornata una sola volta per pacchetto.}
+  \label{fig:reactive_updates}
+\end{figure}
 
 % ======================================================
 %

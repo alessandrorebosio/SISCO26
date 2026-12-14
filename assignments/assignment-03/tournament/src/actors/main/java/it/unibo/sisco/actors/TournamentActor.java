@@ -21,7 +21,8 @@ import com.google.common.base.Preconditions;
 @SuppressWarnings("PMD.SystemPrintln")
 public final class TournamentActor extends AbstractBehavior<TournamentActor.Command> {
 
-    private static final int MAX_ROUNDS = 10;
+    /** Maximum number of rounds supported. */
+    public static final int MAX_ROUNDS = 10;
 
     private final int totalRounds;
     private final Map<Integer, ActorRef<PlayerActor.Command>> roundWinners;

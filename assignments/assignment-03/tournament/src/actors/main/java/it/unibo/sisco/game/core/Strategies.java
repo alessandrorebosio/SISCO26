@@ -1,8 +1,11 @@
 package it.unibo.sisco.game.core;
 
-import java.util.Comparator;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import com.google.common.base.Preconditions;
@@ -16,7 +19,8 @@ import it.unibo.sisco.game.api.Strategy;
  */
 public final class Strategies {
 
-    private static final int EMPTY_BOARD_FREE_CELLS = 9;
+    private static final int SIDE = 3;
+private static final int BOARD_CELLS = SIDE * SIDE;
 
     /**
      * Prevents instantiation of this utility class.
@@ -59,12 +63,10 @@ public final class Strategies {
             public int move(final Board board, final Mark mark) {
                 checkMove(board, mark);
                 final List<Integer> free = board.free();
-                if (free.size() == EMPTY_BOARD_FREE_CELLS) {
+                if (free.size() == BOARD_CELLS) {
                     return free.get(ThreadLocalRandom.current().nextInt(free.size()));
                 }
-                return free.stream()
-                        .max(Comparator.comparingInt(cell -> minimax(board.play(cell, mark), mark, mark.other())))
-                        .orElseThrow();
+                return bestMove(board, mark);
             }
 
             @Override
@@ -85,6 +87,26 @@ public final class Strategies {
         Preconditions.checkNotNull(mark, "The mark is null");
         Preconditions.checkArgument(mark != Mark.EMPTY, "A move needs the mark of a player");
         Preconditions.checkArgument(!board.isOver(), "The game is over");
+    }
+
+    /**
+     * Chooses at random among the free cells that have the best minimax score.
+     *
+     * @param board the current board
+     * @param mark  the mark of the player who moves
+     * @return one of the best cells
+     */
+    private static int bestMove(final Board board, final Mark mark) {
+        final Map<Integer, Integer> scores = board.free().stream()
+                .collect(Collectors.toMap(
+                        Function.identity(),
+                        cell -> minimax(board.play(cell, mark), mark, mark.other())));
+        final int best = Collections.max(scores.values());
+        final List<Integer> bestCells = scores.entrySet().stream()
+                .filter(entry -> entry.getValue() == best)
+                .map(Map.Entry::getKey)
+                .toList();
+        return bestCells.get(ThreadLocalRandom.current().nextInt(bestCells.size()));
     }
 
     /**

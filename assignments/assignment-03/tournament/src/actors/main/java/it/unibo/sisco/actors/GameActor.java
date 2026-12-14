@@ -19,9 +19,10 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
 
     private static final int BOARD_SIDE = 3;
 
-    private final ActorRef<PlayerActor.Command> playerX;
-    private final ActorRef<PlayerActor.Command> playerO;
+    private ActorRef<PlayerActor.Command> playerX;
+    private ActorRef<PlayerActor.Command> playerO;
     private final ActorRef<TournamentActor.Command> tournament;
+    private final int matchIndex;
     private Board board;
     private Mark currentTurn;
     private String strategyX;
@@ -31,11 +32,13 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
             final ActorContext<Command> context,
             final ActorRef<PlayerActor.Command> playerX,
             final ActorRef<PlayerActor.Command> playerO,
-            final ActorRef<TournamentActor.Command> tournament) {
+            final ActorRef<TournamentActor.Command> tournament,
+            final int matchidex) {
         super(context);
         this.playerX = playerX;
         this.playerO = playerO;
         this.tournament = tournament;
+        this.matchIndex = matchidex;
         startNewMatch();
     }
 
@@ -45,13 +48,15 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
      * @param playerX    the player assigned mark {@link Mark#X}
      * @param playerO    the player assigned mark {@link Mark#O}
      * @param tournament the tournament coordinator to notify upon victory
+     * @param matchIndex the index of the match in the current round
      * @return the game referee behavior
      */
     public static Behavior<Command> create(
             final ActorRef<PlayerActor.Command> playerX,
             final ActorRef<PlayerActor.Command> playerO,
-            final ActorRef<TournamentActor.Command> tournament) {
-        return Behaviors.setup(ctx -> new GameActor(ctx, playerX, playerO, tournament));
+            final ActorRef<TournamentActor.Command> tournament,
+            final int matchIndex) {
+        return Behaviors.setup(ctx -> new GameActor(ctx, playerX, playerO, tournament, matchIndex));
     }
 
     /**
@@ -63,6 +68,7 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
         final ActorRef<Command> self = getContext().getSelf();
         this.playerX.tell(new PlayerActor.StartGame(Mark.X, self));
         this.playerO.tell(new PlayerActor.StartGame(Mark.O, self));
+        this.playerX.tell(new PlayerActor.YourTurn(this.board));
     }
 
     @Override
@@ -73,7 +79,7 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
     }
 
     /**
-     * Handles a move message.
+     * Handles a move made by a player, updating the game state and notifying players of the next turn or the match outcome.
      *
      * @param msg the move message
      * @return the updated behavior
@@ -99,13 +105,19 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
                     winnerMark == Mark.X ? this.playerX : this.playerO;
             final ActorRef<PlayerActor.Command> loser =
                     winnerMark == Mark.X ? this.playerO : this.playerX;
+            loser.tell(new PlayerActor.Eliminated());
             final String winnerStrategy = winnerMark == Mark.X ? this.strategyX : this.strategyO;
             final String loserStrategy = winnerMark == Mark.X ? this.strategyO : this.strategyX;
-            this.tournament.tell(new TournamentActor.GameWon(winner, winnerStrategy, loser, loserStrategy));
+            this.tournament.tell(new TournamentActor.GameWon(winner, winnerStrategy, loser, loserStrategy, this.matchIndex));
             return Behaviors.stopped();
         }
 
         if (this.board.isOver()) {
+            this.tournament.tell(new TournamentActor.GameTied(
+                    this.playerX, this.strategyX, this.playerO, this.strategyO));
+            final var tmp = this.playerX;
+            this.playerX = this.playerO;
+            this.playerO = tmp;
             startNewMatch();
             return this;
         }

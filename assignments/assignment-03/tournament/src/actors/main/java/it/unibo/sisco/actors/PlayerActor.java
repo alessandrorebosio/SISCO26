@@ -12,7 +12,6 @@ import org.apache.pekko.actor.typed.javadsl.Receive;
 import it.unibo.sisco.game.api.Board;
 import it.unibo.sisco.game.api.Mark;
 import it.unibo.sisco.game.api.Strategy;
-import it.unibo.sisco.game.core.GameBoard;
 import it.unibo.sisco.game.core.Strategies;
 
 /**
@@ -20,8 +19,6 @@ import it.unibo.sisco.game.core.Strategies;
  * At the start of each game, it randomly chooses between the random and smart strategies.
  */
 public final class PlayerActor extends AbstractBehavior<PlayerActor.Command> {
-
-    private static final int BOARD_SIDE = 3;
 
     private Mark mark;
     private Strategy strategy;
@@ -45,6 +42,7 @@ public final class PlayerActor extends AbstractBehavior<PlayerActor.Command> {
         return newReceiveBuilder()
                 .onMessage(StartGame.class, this::onStartGame)
                 .onMessage(YourTurn.class, this::onYourTurn)
+                .onMessage(Eliminated.class, ignored -> Behaviors.stopped())
                 .build();
     }
 
@@ -54,12 +52,6 @@ public final class PlayerActor extends AbstractBehavior<PlayerActor.Command> {
         this.strategy = ThreadLocalRandom.current().nextBoolean()
                 ? Strategies.smart()
                 : Strategies.random();
-
-        if (this.mark == Mark.X) {
-            final Board initialBoard = new GameBoard(BOARD_SIDE);
-            final int chosenCell = this.strategy.move(initialBoard, this.mark);
-            this.currentGame.tell(new GameActor.Move(getContext().getSelf(), chosenCell, this.strategy.toString()));
-        }
         return this;
     }
 
@@ -72,7 +64,7 @@ public final class PlayerActor extends AbstractBehavior<PlayerActor.Command> {
     /**
      * Protocol of messages accepted by {@link PlayerActor}.
      */
-    public sealed interface Command permits StartGame, YourTurn {
+    public sealed interface Command permits StartGame, YourTurn, Eliminated {
     }
 
     /**
@@ -90,5 +82,11 @@ public final class PlayerActor extends AbstractBehavior<PlayerActor.Command> {
      * @param board the current immutable board state
      */
     public record YourTurn(Board board) implements Command {
+    }
+
+    /**
+     * Notifies the player that they have been eliminated from the tournament.
+     */
+    public record Eliminated() implements Command {
     }
 }

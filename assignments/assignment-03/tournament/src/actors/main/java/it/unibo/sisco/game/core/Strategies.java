@@ -16,6 +16,8 @@ import it.unibo.sisco.game.api.Strategy;
  */
 public final class Strategies {
 
+    private static final int EMPTY_BOARD_FREE_CELLS = 9;
+
     /**
      * Prevents instantiation of this utility class.
      */
@@ -56,7 +58,11 @@ public final class Strategies {
             @Override
             public int move(final Board board, final Mark mark) {
                 checkMove(board, mark);
-                return board.free().stream()
+                final List<Integer> free = board.free();
+                if (free.size() == EMPTY_BOARD_FREE_CELLS) {
+                    return free.get(ThreadLocalRandom.current().nextInt(free.size()));
+                }
+                return free.stream()
                         .max(Comparator.comparingInt(cell -> minimax(board.play(cell, mark), mark, mark.other())))
                         .orElseThrow();
             }

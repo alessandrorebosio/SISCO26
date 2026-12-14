@@ -2,6 +2,7 @@ package it.unibo.sisco.view.impl;
 
 import java.awt.BorderLayout;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import javax.swing.BorderFactory;
@@ -231,8 +232,9 @@ public class SwingPdfInventoryView implements PdfInventoryView {
     }
 
     private void addPdfTableRow(final PdfInfo info) {
+        final Path parent = info.filePath().getParent();
         this.tableModel.addRow(new Object[] {
-            info.filePath().getParent().toString(), info.fileName(), info.pageCount(),
+            parent == null ? "" : parent.toString(), info.fileName(), info.pageCount(),
         });
     }
 

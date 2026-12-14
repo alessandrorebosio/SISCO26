@@ -26,7 +26,7 @@ A ogni turno i giocatori ancora in gara vengono accoppiati due a due e disputano
   \item al primo turno si giocano $2^{m-1}$ partite contemporaneamente;
   \item i vincitori accedono al turno successivo, dove si giocano $2^{m-2}$ partite in parallelo, e così via fino alla finale, che decreta il vincitore del torneo.
 \end{itemize}
-Con $m = 3$, ad esempio, si hanno 8 giocatori: 4 partite al primo turno, 2 semifinali e una finale (Figura~\ref{fig:bracket}).
+Con $m = 3$, ad esempio, si hanno 8 giocatori: 4 partite al primo turno, 2 semifinali e una finale.
 
 Il comportamento dei giocatori e del torneo segue tre regole:
 \begin{enumerate}
@@ -65,14 +65,14 @@ Ogni entità incapsula il proprio stato locale e interagisce con le altre esclus
 \label{sec:torneo_attori}
 
 \subsection{Dominio di gioco}
-Nel \emph{modello ad attori}, realizzato con \textbf{Apache Pekko} (API \emph{typed}), ogni attore ha uno stato privato, una \emph{mailbox} FIFO e processa un messaggio alla volta, fino al completamento (\emph{run-to-completion}): non servono quindi lock sullo stato interno.
+Nel \emph{modello ad attori}, realizzato con \textbf{Apache Pekko} (API \emph{typed}), ogni attore ha uno stato privato, una \emph{mailbox} FIFO e processa un messaggio alla volta, fino al completamento: non servono quindi lock sullo stato interno.
 La comunicazione è asincrona: l'invio (\texttt{tell}) non blocca il mittente, e gli attori, molto più numerosi dei thread, sono eseguiti dal \emph{dispatcher} di Pekko su un piccolo pool di thread.
 La versione è organizzata come segue:
 \begin{enumerate}
-  \item \textbf{Un attore per ruolo}: ogni giocatore è un attore che vive finché resta in gara, ogni partita è gestita da un attore arbitro, e il coordinatore (\texttt{TournamentActor}) organizza i turni;
-  \item \textbf{Messaggi e dominio immutabili}: i messaggi sono \texttt{record} e la griglia è una struttura persistente (ogni mossa produce una nuova griglia), quindi può essere inclusa nei messaggi e condivisa senza copie e senza sincronizzazione;
+  \item \textbf{Un attore per ruolo}: ogni giocatore è un attore che vive finché resta in gara, ogni partita è gestita da un attore arbitro, e il coordinatore organizza i turni;
+  \item \textbf{Messaggi e dominio immutabili}: i messaggi sono \texttt{record} e la griglia è una struttura persistente, quindi può essere inclusa nei messaggi e condivisa senza copie e senza sincronizzazione;
   \item \textbf{Sincronizzazione tra turni}: il coordinatore conosce il numero di partite attese e avvia il turno successivo solo dopo aver ricevuto altrettanti risultati;
-  \item \textbf{Strategia stato privato del giocatore}: la modalità è estratta a ogni inizio partita, ripetizioni comprese.
+  \item \textbf{Strategia stato privato del giocatore}: la modalità strategica è estratta a ogni inizio partita, ripetizioni per pareggi comprese.
 \end{enumerate}
 
 \subsection{Architettura degli attori}
@@ -109,7 +109,7 @@ Gli attori sono figli del coordinatore, che è l'attore radice dell'\texttt{Acto
 Ciascun tipo di attore ha un proprio protocollo, una \texttt{sealed interface Command} di messaggi immutabili (\cref{tab:torneo_attori_protocollo}).
 Il dominio di gioco (\texttt{Board}, \texttt{Mark}, \texttt{Strategy} nel package \texttt{game.api}; \texttt{GameBoard}, \texttt{Strategies} in \texttt{game.core}) è indipendente da Pekko.
 Il giocatore è puramente \emph{reattivo}: a \texttt{StartGame} memorizza segno, arbitro e strategia; a ogni \texttt{YourTurn} calcola la mossa e risponde con \texttt{Move}; a \texttt{Eliminated} termina.
-L'arbitro è l'unico a conoscere la griglia della partita, e il coordinatore l'unico a scrivere a terminale, per cui le righe dei risultati non si interfogliano.
+L'arbitro è l'unico a conoscere la griglia della partita, e il coordinatore l'unico a scrivere a terminale, per cui le righe dei risultati non si sovrappongono.
 
 \begin{table}[H]
   \centering
@@ -130,13 +130,13 @@ L'arbitro è l'unico a conoscere la griglia della partita, e il coordinatore l'u
   \label{tab:torneo_attori_protocollo}
 \end{table}
 
-\subsection{Svolta di una partita}
+\subsection{Svolgimento di una partita}
 L'arbitro avvia la partita inviando \texttt{StartGame} a entrambi i giocatori e \texttt{YourTurn} a X, poi alterna \texttt{YourTurn} e \texttt{Move} (\cref{fig:torneo_attori_partita}).
 Un \texttt{Move} che non proviene dal giocatore di turno viene ignorato.
 Dopo ogni mossa valida l'arbitro valuta l'esito:
 \begin{itemize}
   \item \textbf{partita in corso}: inverte il turno e invia \texttt{YourTurn} all'avversario;
-  \item \textbf{pareggio}: invia \texttt{GameTied} al coordinatore, scambia i segni dei due giocatori e riavvia la partita; poiché ogni \texttt{StartGame} fa riestrarre la strategia, la ripetizione è giocata con modalità nuove;
+  \item \textbf{pareggio}: invia \texttt{GameTied} al coordinatore, scambia i segni dei due giocatori e riavvia la partita; poiché ogni \texttt{StartGame} fa riestrarre la strategia, la ripetizione della partita è giocata con modalità nuove;
   \item \textbf{vittoria}: invia \texttt{Eliminated} allo sconfitto e \texttt{GameWon} al coordinatore, poi termina.
 \end{itemize}
 
@@ -232,7 +232,7 @@ Alcune considerazioni sulla concorrenza:
 \begin{itemize}
   \item \textbf{Assenza di deadlock}: nessun attore si blocca in attesa di una risposta, perché l'invio non è bloccante e ogni attore agisce solo reagendo a un messaggio; non esistono quindi attese circolari.
   \item \textbf{Ordine dei messaggi}: Pekko garantisce l'ordine tra una stessa coppia mittente-destinatario, quindi \texttt{StartGame} precede sempre il primo \texttt{YourTurn} dello stesso arbitro, e il giocatore conosce segno e strategia prima di muovere.
-  \item \textbf{Pareggi e terminazione}: due giocatori \texttt{smart} pareggiano sempre, ma la strategia viene riestratta a ogni ripetizione, quindi la probabilità che una sfida non si concluda dopo $k$ tentativi tende a zero; il torneo termina con probabilità 1, senza un limite deterministico sul numero di partite.
+  \item \textbf{Pareggi e terminazione}: due giocatori \texttt{smart} pareggiano, la strategia viene riestratta a ogni ripetizione, quindi la probabilità che una sfida non si concluda dopo $k$ tentativi tende a zero; il torneo termina con probabilità 1, senza un limite deterministico sul numero di partite.
   \item \textbf{Calcolo bloccante}: la modalità \emph{smart} usa l'algoritmo \emph{minimax} dentro il gestore di \texttt{YourTurn}, e occupa un thread del dispatcher per tutta la durata del calcolo. Per limitarne il costo, sulla griglia vuota (dove tutte le mosse valgono 0 con gioco ottimo) la prima mossa è scelta a caso; a parità di punteggio la scelta tra le mosse migliori è casuale. Dalla seconda mossa lo spazio da esplorare è di poche decine di migliaia di posizioni, trascurabile per i valori di $m$ usati.
 \end{itemize}
 

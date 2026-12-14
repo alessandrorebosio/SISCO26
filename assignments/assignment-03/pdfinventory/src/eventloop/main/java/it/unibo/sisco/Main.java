@@ -3,11 +3,13 @@ package it.unibo.sisco;
 import java.nio.file.Path;
 
 import io.vertx.core.Vertx;
-import it.unibo.sisco.lib.api.PdfScanner;
 import it.unibo.sisco.lib.core.VertxPdfScanner;
 
 /**
  * Entry point of the event-loop version of the inventory.
+ *
+ * <p>
+ * Usage: {@code eventloop [directory]}.
  *
  * @author Matteo Monari
  */
@@ -18,26 +20,19 @@ public final class Main {
     }
 
     /**
-     * Starts the application, scanning the given directory for PDF files and
-     * printing the inventory.
+     * Prints the PDF files found in a directory tree.
      *
-     * @param args the command-line arguments: optional target directory path
+     * @param args the directory to scan, the current one if missing
      */
     public static void main(final String[] args) {
-        final Path directory = args.length > 0 ? Path.of(args[0]) : Path.of(".");
         final Vertx vertx = Vertx.vertx();
-        final PdfScanner scanner = new VertxPdfScanner(vertx);
-
-        scanner.getPdfInventory(directory)
-                .onSuccess(inventory -> {
-                    System.out.println("Found " + inventory.files().size() + " PDF files:");
-                    inventory.files().forEach(pdf ->
-                        System.out.printf("%5s  %-100s  %s%n", pdf.pages(), pdf.name(), pdf.path().getParent()));
-                    vertx.close();
+        new VertxPdfScanner(vertx)
+                .getPdfInventory(Path.of(args.length > 0 ? args[0] : "."))
+                .onSuccess(files -> {
+                    System.out.println("Found " + files.size() + " PDF files:");
+                    files.forEach(pdf -> System.out.printf("%-200s %3d pages%n", pdf.path(), pdf.pages()));
                 })
-                .onFailure(error -> {
-                    System.err.println("Error while scanning directory: " + error.getMessage());
-                    vertx.close();
-                });
+                .onFailure(error -> System.err.println("Error while scanning directory: " + error.getMessage()))
+                .onComplete(result -> vertx.close());
     }
 }

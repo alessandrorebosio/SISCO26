@@ -1,6 +1,7 @@
 package it.unibo.sisco.lib.api;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -20,5 +21,5 @@ public interface PdfScanner {
      * @return a future completed with the inventory when every PDF file has been
      *         read
      */
-    CompletableFuture<PdfInventory> getPdfInventory(Path directory);
+    CompletableFuture<List<PdfInfo>> getPdfInventory(Path directory);
 }

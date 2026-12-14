@@ -1,10 +1,9 @@
 package it.unibo.sisco;
 
 import java.nio.file.Path;
-import java.util.concurrent.CompletionException;
+import java.util.List;
 
-import it.unibo.sisco.lib.api.PdfInventory;
-import it.unibo.sisco.lib.api.PdfScanner;
+import it.unibo.sisco.lib.api.PdfInfo;
 import it.unibo.sisco.lib.core.VirtualThreadsPdfScanner;
 
 /**
@@ -24,27 +23,20 @@ public final class Main {
     }
 
     /**
-     * Starts the application, scanning the given directory for PDF files and
-     * printing the inventory.
+     * Prints the PDF files found in a directory tree.
      *
-     * @param args the command-line arguments: optional target directory and most
+     * @param args the directory to scan, the current one if missing, and the most
      *             files open at once
      */
     public static void main(final String[] args) {
-        final Path directory = args.length > 0 ? Path.of(args[0]) : Path.of(".");
+        final Path directory = Path.of(args.length > 0 ? args[0] : ".");
         final int maxOpenFiles = args.length > 1 ? Integer.parseInt(args[1]) : DEFAULT_MAX_OPEN_FILES;
-        final PdfScanner scanner = new VirtualThreadsPdfScanner(maxOpenFiles);
 
-        final PdfInventory inventory;
-        try {
-            inventory = scanner.getPdfInventory(directory).join();
-        } catch (final CompletionException e) {
-            final Throwable cause = e.getCause() != null ? e.getCause() : e;
-            System.err.println("Error while scanning directory: " + cause.getMessage());
-            return;
-        }
-        System.out.println("Found " + inventory.files().size() + " PDF files:");
-        inventory.files().forEach(pdf ->
-            System.out.printf("%5s  %-100s  %s%n", pdf.pages(), pdf.name(), pdf.path().getParent()));
+        final List<PdfInfo> files = new VirtualThreadsPdfScanner(maxOpenFiles)
+                .getPdfInventory(directory)
+                .join();
+
+        System.out.println("Found " + files.size() + " PDF files:");
+        files.forEach(pdf -> System.out.printf("%-200s %3d pages%n", pdf.path(), pdf.pages()));
     }
 }

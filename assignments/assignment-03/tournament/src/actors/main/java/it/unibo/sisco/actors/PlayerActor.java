@@ -46,6 +46,13 @@ public final class PlayerActor extends AbstractBehavior<PlayerActor.Command> {
                 .build();
     }
 
+    /**
+     * Initializes the player's mark, referee reference, and randomly selected strategy
+     * at the beginning of a new game.
+     *
+     * @param msg the game start notification message
+     * @return this actor behavior
+     */
     private Behavior<Command> onStartGame(final StartGame msg) {
         this.mark = msg.mark();
         this.currentGame = msg.gameRef();
@@ -55,6 +62,12 @@ public final class PlayerActor extends AbstractBehavior<PlayerActor.Command> {
         return this;
     }
 
+    /**
+     * Computes the next move using the active strategy and sends it to the referee.
+     *
+     * @param msg the turn notification containing the current board
+     * @return this actor behavior
+     */
     private Behavior<Command> onYourTurn(final YourTurn msg) {
         final int chosenCell = this.strategy.move(msg.board(), this.mark);
         this.currentGame.tell(new GameActor.Move(getContext().getSelf(), chosenCell, this.strategy.toString()));

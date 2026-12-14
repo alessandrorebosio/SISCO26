@@ -13,7 +13,7 @@ import it.unibo.sisco.game.core.GameBoard;
 
 /**
  * Referee actor managing a single match between two {@link PlayerActor} instances.
- * If the match ends in a tie, the board is reset and the game is replayed.
+ * If the match ends in a tie, the board is reset, the players swap marks, and the game is replayed.
  */
 public final class GameActor extends AbstractBehavior<GameActor.Command> {
 
@@ -33,21 +33,21 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
             final ActorRef<PlayerActor.Command> playerX,
             final ActorRef<PlayerActor.Command> playerO,
             final ActorRef<TournamentActor.Command> tournament,
-            final int matchidex) {
+            final int matchIndex) {
         super(context);
         this.playerX = playerX;
         this.playerO = playerO;
         this.tournament = tournament;
-        this.matchIndex = matchidex;
+        this.matchIndex = matchIndex;
         startNewMatch();
     }
 
     /**
      * Creates a new referee actor for a match between two players.
      *
-     * @param playerX    the player assigned mark {@link Mark#X}
-     * @param playerO    the player assigned mark {@link Mark#O}
-     * @param tournament the tournament coordinator to notify upon victory
+     * @param playerX    the player initially assigned mark {@link Mark#X}
+     * @param playerO    the player initially assigned mark {@link Mark#O}
+     * @param tournament the tournament coordinator to notify upon victory or tie
      * @param matchIndex the index of the match in the current round
      * @return the game referee behavior
      */
@@ -60,7 +60,8 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
     }
 
     /**
-     * Starts a new match by resetting the board and notifying players of their assigned marks.
+     * Starts a new match by resetting the board, notifying players of their assigned marks,
+     * and prompting player X for the opening move.
      */
     private void startNewMatch() {
         this.board = new GameBoard(BOARD_SIDE);
@@ -79,55 +80,101 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
     }
 
     /**
-     * Handles a move made by a player, updating the game state and notifying players of the next turn or the match outcome.
+     * Handles a move message from the active player and transitions the match state accordingly.
      *
      * @param msg the move message
-     * @return the updated behavior
+     * @return the updated actor behavior
      */
     private Behavior<Command> onMove(final Move msg) {
-        final ActorRef<PlayerActor.Command> expectedPlayer =
-                this.currentTurn == Mark.X ? this.playerX : this.playerO;
-        if (!msg.player().equals(expectedPlayer)) {
+        if (!isExpectedPlayer(msg.player())) {
             return this;
         }
-
-        if (this.currentTurn == Mark.X) {
-            this.strategyX = msg.strategy();
-        } else {
-            this.strategyO = msg.strategy();
-        }
-
+        recordStrategy(msg.strategy());
         this.board = this.board.play(msg.cell(), this.currentTurn);
+
         final Mark winnerMark = this.board.winner();
-
         if (winnerMark != Mark.EMPTY) {
-            final ActorRef<PlayerActor.Command> winner =
-                    winnerMark == Mark.X ? this.playerX : this.playerO;
-            final ActorRef<PlayerActor.Command> loser =
-                    winnerMark == Mark.X ? this.playerO : this.playerX;
-            loser.tell(new PlayerActor.Eliminated());
-            final String winnerStrategy = winnerMark == Mark.X ? this.strategyX : this.strategyO;
-            final String loserStrategy = winnerMark == Mark.X ? this.strategyO : this.strategyX;
-            this.tournament.tell(new TournamentActor.GameWon(winner, winnerStrategy, loser, loserStrategy, this.matchIndex));
-            return Behaviors.stopped();
+            return handleWin(winnerMark);
         }
-
         if (this.board.isOver()) {
-            this.tournament.tell(new TournamentActor.GameTied(
-                    this.playerX, this.strategyX, this.playerO, this.strategyO));
-            final var tmp = this.playerX;
-            this.playerX = this.playerO;
-            this.playerO = tmp;
-            startNewMatch();
-            return this;
+            return handleTie();
         }
+        return advanceTurn();
+    }
 
+    /**
+     * Checks whether the sender of a move matches the player whose turn it currently is.
+     *
+     * @param sender the player actor that sent the move
+     * @return {@code true} if it is {@code sender}'s turn, {@code false} otherwise
+     */
+    private boolean isExpectedPlayer(final ActorRef<PlayerActor.Command> sender) {
+        final ActorRef<PlayerActor.Command> expected =
+                this.currentTurn == Mark.X ? this.playerX : this.playerO;
+        return sender.equals(expected);
+    }
+
+    /**
+     * Records the strategy name reported by the player who just moved.
+     *
+     * @param strategy the name of the strategy used for the move
+     */
+    private void recordStrategy(final String strategy) {
+        if (this.currentTurn == Mark.X) {
+            this.strategyX = strategy;
+        } else {
+            this.strategyO = strategy;
+        }
+    }
+
+    /**
+     * Notifies the eliminated player and the tournament coordinator of a decisive match outcome,
+     * then stops this referee actor.
+     *
+     * @param winnerMark the mark of the winning player
+     * @return {@link Behaviors#stopped()}
+     */
+    private Behavior<Command> handleWin(final Mark winnerMark) {
+        final ActorRef<PlayerActor.Command> winner =
+                winnerMark == Mark.X ? this.playerX : this.playerO;
+        final ActorRef<PlayerActor.Command> loser =
+                winnerMark == Mark.X ? this.playerO : this.playerX;
+        final String winnerStrategy = winnerMark == Mark.X ? this.strategyX : this.strategyO;
+        final String loserStrategy = winnerMark == Mark.X ? this.strategyO : this.strategyX;
+
+        loser.tell(new PlayerActor.Eliminated());
+        this.tournament.tell(new TournamentActor.GameWon(
+                winner, winnerStrategy, loser, loserStrategy, this.matchIndex));
+        return Behaviors.stopped();
+    }
+
+    /**
+     * Reports a tied match to the tournament coordinator, swaps the players' marks,
+     * and restarts the game.
+     *
+     * @return this actor behavior
+     */
+    private Behavior<Command> handleTie() {
+        this.tournament.tell(new TournamentActor.GameTied(
+                this.playerX, this.strategyX, this.playerO, this.strategyO));
+        final ActorRef<PlayerActor.Command> previousX = this.playerX;
+        this.playerX = this.playerO;
+        this.playerO = previousX;
+        startNewMatch();
+        return this;
+    }
+
+    /**
+     * Switches the active turn to the opponent and prompts them with the updated board.
+     *
+     * @return this actor behavior
+     */
+    private Behavior<Command> advanceTurn() {
         this.currentTurn = this.currentTurn.other();
         final ActorRef<PlayerActor.Command> nextPlayer =
                 this.currentTurn == Mark.X ? this.playerX : this.playerO;
         nextPlayer.tell(new PlayerActor.YourTurn(this.board));
         return this;
-
     }
 
     /**
@@ -139,9 +186,9 @@ public final class GameActor extends AbstractBehavior<GameActor.Command> {
     /**
      * Represents a move played by a player on a specific board cell.
      *
-     * @param player the actor reference of the player making the move
-     * @param cell   the chosen cell index (0-8)
-     * @param strategy the strategy used by the player
+     * @param player   the actor reference of the player making the move
+     * @param cell     the chosen cell index (0-8)
+     * @param strategy the name of the strategy used by the player
      */
     public record Move(ActorRef<PlayerActor.Command> player, int cell, String strategy) implements Command {
     }

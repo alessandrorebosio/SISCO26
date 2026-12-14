@@ -59,13 +59,33 @@ subprojects {
     val toolchains = the<JavaToolchainService>()
     val mainSources = the<SourceSetContainer>()["main"]
 
+    // Every Pekko library has its own reference.conf with its default settings: the single jar can
+    // hold only one, so they are joined.
+    val mergeReferenceConf = tasks.register("mergeReferenceConf") {
+        description = "Joins the reference.conf files of the dependencies."
+        val jars = configurations.named("runtimeClasspath").map { classpath -> classpath.map { zipTree(it) } }
+        val merged = layout.buildDirectory.file("merged/reference.conf")
+        inputs.files(configurations.named("runtimeClasspath"))
+        outputs.file(merged)
+        doLast {
+            merged.get().asFile.writeText(
+                jars.get()
+                    .flatMap { jar -> jar.matching { include("reference.conf") }.files }
+                    .joinToString("\n") { it.readText() },
+            )
+        }
+    }
+
     // `./gradlew :<version>:jar` builds a single runnable jar that also contains the dependencies:
     // `java -jar <version>/build/libs/<version>-1.0.0.jar`.
     tasks.named<Jar>("jar") {
         manifest {
             attributes("Main-Class" to application.mainClass)
         }
-        from(configurations.named("runtimeClasspath").map { classpath -> classpath.map { zipTree(it) } })
+        from(configurations.named("runtimeClasspath").map { classpath -> classpath.map { zipTree(it) } }) {
+            exclude("reference.conf")
+        }
+        from(mergeReferenceConf)
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     }
 

@@ -64,223 +64,145 @@ Ogni entità incapsula il proprio stato locale e interagisce con le altre esclus
 \section{Versione con attori}
 \label{sec:torneo_attori}
 
-La prima versione adotta il modello ad attori tramite la libreria Apache Pekko (API \emph{typed}).
-Ogni attore è un'entità con stato privato incapsulato, una propria \emph{mailbox} FIFO e un ciclo implicito di gestione dei messaggi con semantica \emph{run-to-completion}:
-ogni messaggio è elaborato per intero prima del successivo, per cui non possono esistere \emph{data race} sullo stato interno dell'attore e non serve alcuna sincronizzazione esplicita.
-Gli attori sono molto più numerosi dei thread: Pekko li multiplexa sul pool di thread del \emph{dispatcher} di default.
-
-\subsection{Dominio immutabile di gioco}
-\label{subsec:attori_dominio}
-
-Per garantire l'assenza di stato mutabile condiviso anche nei messaggi, il modello di gioco è immutabile (package \texttt{game}, indipendente da Pekko):
-\begin{itemize}
-  \item \texttt{Mark} è un'enumerazione (\texttt{EMPTY}, \texttt{X}, \texttt{O}); \texttt{Mark.other()} restituisce il segno dell'avversario.
-  \item \texttt{Board} / \texttt{GameBoard} rappresentano la griglia $3 \times 3$ come lista non modificabile di celle.
-  \texttt{play(cell, mark)} non altera la scacchiera esistente ma ne restituisce una nuova con la mossa applicata;
-  la scacchiera può quindi essere inclusa nei messaggi e condivisa tra attori senza problemi di concorrenza.
-  \item \texttt{Strategy} è un'interfaccia funzionale con il solo metodo \texttt{move(board, mark)}, e \texttt{Strategies} ne fornisce due implementazioni \emph{stateless}, \texttt{random()} e \texttt{smart()}.
-  Non avendo campi interni, le strategie possono essere usate da più giocatori in parallelo.
-\end{itemize}
+\subsection{Dominio di gioco}
+Nel \emph{modello ad attori}, realizzato con \textbf{Apache Pekko} (API \emph{typed}), ogni attore ha uno stato privato, una \emph{mailbox} FIFO e processa un messaggio alla volta, fino al completamento (\emph{run-to-completion}): non servono quindi lock sullo stato interno.
+La comunicazione è asincrona: l'invio (\texttt{tell}) non blocca il mittente, e gli attori, molto più numerosi dei thread, sono eseguiti dal \emph{dispatcher} di Pekko su un piccolo pool di thread.
+La versione è organizzata come segue:
+\begin{enumerate}
+  \item \textbf{Un attore per ruolo}: ogni giocatore è un attore che vive finché resta in gara, ogni partita è gestita da un attore arbitro, e il coordinatore (\texttt{TournamentActor}) organizza i turni;
+  \item \textbf{Messaggi e dominio immutabili}: i messaggi sono \texttt{record} e la griglia è una struttura persistente (ogni mossa produce una nuova griglia), quindi può essere inclusa nei messaggi e condivisa senza copie e senza sincronizzazione;
+  \item \textbf{Sincronizzazione tra turni}: il coordinatore conosce il numero di partite attese e avvia il turno successivo solo dopo aver ricevuto altrettanti risultati;
+  \item \textbf{Strategia stato privato del giocatore}: la modalità è estratta a ogni inizio partita, ripetizioni comprese.
+\end{enumerate}
 
 \subsection{Architettura degli attori}
-\label{subsec:attori_architettura}
+La \cref{fig:torneo_attori_struttura} mostra gli attori di un turno con quattro giocatori e i messaggi che li collegano.
 
-Il sistema è composto da tre tipi di attori, ciascuno con un proprio protocollo (\texttt{sealed interface Command}) di messaggi immutabili (\texttt{record}).
-La Figura~\ref{fig:architettura} ne mostra le relazioni.
-
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
-  \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[
-      actor/.style={draw, rounded corners=3pt, align=center, minimum height=1.0cm, font=\small, thick},
-      tour/.style={actor, fill=orange!25, minimum width=4.2cm},
-      game/.style={actor, fill=blue!15, minimum width=3.4cm},
-      play/.style={actor, fill=green!20, minimum width=2.2cm},
-      msg/.style={-{Stealth[length=2.2mm]}, thick},
-      lab/.style={font=\scriptsize\ttfamily, align=center, fill=white, inner sep=1pt}
-    ]
-    \node[tour] (T) at (0,0) {\texttt{TournamentActor}\\[-1pt]\scriptsize (radice dell'\texttt{ActorSystem})};
-
-    \node[game] (G1) at (-4.2,-3.6) {\texttt{GameActor}\\[-1pt]\scriptsize partita $m_0$};
-    \node[game] (G2) at (4.2,-3.6) {\texttt{GameActor}\\[-1pt]\scriptsize partita $m_1$};
-
-    \node[play] (P0) at (-6.2,-7.2) {\texttt{PlayerActor}\\[-1pt]\scriptsize player-0};
-    \node[play] (P1) at (-2.2,-7.2) {\texttt{PlayerActor}\\[-1pt]\scriptsize player-1};
-    \node[play] (P2) at (2.2,-7.2) {\texttt{PlayerActor}\\[-1pt]\scriptsize player-2};
-    \node[play] (P3) at (6.2,-7.2) {\texttt{PlayerActor}\\[-1pt]\scriptsize player-3};
-
-    % Tournament <-> Game
-    \draw[msg, dashed] (T.south west) ++(0.6,0) to[bend right=12] node[lab, pos=0.5, left=1pt] {spawn} ($(G1.north)+(0.5,0)$);
-    \draw[msg, dashed] (T.south east) ++(-0.6,0) to[bend left=12] node[lab, pos=0.5, right=1pt] {spawn} ($(G2.north)+(-0.5,0)$);
-    \draw[msg] ($(G1.north)+(-0.5,0)$) to[bend left=22] node[lab, pos=0.45] {GameWon\\GameTied} ($(T.south west)+(-0.1,0)$);
-    \draw[msg] ($(G2.north)+(0.5,0)$) to[bend right=22] node[lab, pos=0.45] {GameWon\\GameTied} ($(T.south east)+(0.1,0)$);
-
-    % Game <-> Player
-    \draw[msg] ($(G1.south)+(-0.7,0)$) to[bend right=10] node[lab, pos=0.5, left=1pt] {StartGame\\YourTurn\\Eliminated} (P0.north);
-    \draw[msg] (P0.north east) to[bend right=0] ++(0,0);
-    \draw[msg] (P0.north east) ++(0.2,0) to[bend right=10] node[lab, pos=0.5, right=1pt] {Move} ($(G1.south)+(-0.2,0)$);
-    \draw[msg] ($(G1.south)+(0.2,0)$) to[bend left=10] (P1.north west);
-    \draw[msg] (P1.north) to[bend right=10] node[lab, pos=0.5, right=1pt] {Move} ($(G1.south)+(0.7,0)$);
-
-    \draw[msg] ($(G2.south)+(-0.7,0)$) to[bend right=10] (P2.north);
-    \draw[msg] (P2.north east) to[bend right=10] ($(G2.south)+(-0.2,0)$);
-    \draw[msg] ($(G2.south)+(0.2,0)$) to[bend left=10] (P3.north west);
-    \draw[msg] (P3.north) to[bend right=10] node[lab, pos=0.5, right=1pt] {Move} ($(G2.south)+(0.7,0)$);
-
-    \begin{scope}[on background layer]
-      \node[draw, dashed, rounded corners=6pt, fit=(P0)(P1)(P2)(P3), inner sep=8pt, fill=green!4,
-            label={[font=\scriptsize, anchor=north]below:{$N = 2^m$ attori figli del \texttt{TournamentActor}, riusati a ogni turno finché non eliminati}}] (box) {};
-    \end{scope}
-  \end{tikzpicture}}
-  \caption{Architettura del sistema (esempio con 4 giocatori). Le frecce tratteggiate indicano la creazione di un attore figlio; quelle piene l'invio di messaggi.
-  Ogni \texttt{GameActor} dialoga solo con i due giocatori della propria partita e con il torneo; i giocatori non comunicano mai direttamente tra loro.}
-  \label{fig:architettura}
+      proc/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.8cm,
+        minimum width=2.4cm, font=\small},
+      msg/.style={-{Stealth}, thick},
+      ch/.style={font=\ttfamily\footnotesize, fill=white, inner sep=1.5pt}]
+    \node[proc, fill=green!20, draw=green!50!black] (coord) at (0, 0) {tournament};
+    \node[proc, fill=blue!20, draw=blue!60!black] (r1) at (-3.6, -2.2) {game 1};
+    \node[proc, fill=blue!20, draw=blue!60!black] (r2) at (3.6, -2.2) {game 2};
+    \foreach \n/\x in {1/-5.2, 2/-2.0, 3/2.0, 4/5.2}
+      \node[proc, fill=orange!30, draw=orange!70!black] (p\n) at (\x, -5.0) {player \n};
+    \draw[msg, dashed] (coord.south west) -- node[ch, below right] {spawn} (r1.north east);
+    \draw[msg, dashed] (coord.south east) -- node[ch, below left] {spawn} (r2.north west);
+    \draw[msg] (r1.north) -- node[ch, above left] {GameWon, GameTied} (coord.west);
+    \draw[msg] (r2.north) -- node[ch, above right] {GameWon, GameTied} (coord.east);
+    \foreach \r/\p in {r1/p1, r1/p2, r2/p3, r2/p4} {
+      \draw[msg] ([xshift=-3pt]\r.south) -- ([xshift=-3pt]\p.north);
+      \draw[msg] ([xshift=3pt]\p.north) -- ([xshift=3pt]\r.south);
+    }
+    \node[ch, anchor=east, align=right] at (-4.4, -3.6) {StartGame\\YourTurn\\Eliminated};
+    \node[ch, anchor=west] at (-1.5, -3.6) {Move};
+  \end{tikzpicture}
+  \caption{Attori di un turno: le frecce tratteggiate sono le creazioni di attori figli, quelle continue i messaggi. Gli arbitri parlano solo con i propri due giocatori e con il coordinatore; i giocatori non comunicano mai tra loro.}
+  \label{fig:torneo_attori_struttura}
 \end{figure}
 
-\begin{itemize}
-  \item \textbf{\texttt{TournamentActor}} è l'attore radice dell'\texttt{ActorSystem}.
-  All'avvio crea gli $N = 2^m$ \texttt{PlayerActor} e avvia il primo turno, creando un \texttt{GameActor} per ogni coppia di giocatori consecutivi.
-  Riceve \texttt{GameWon} da ogni arbitro, stampa l'esito e salva il vincitore;
-  quando ha ricevuto tutti i \texttt{GameWon} attesi per il turno, avvia il turno successivo con i soli vincitori oppure, se è rimasto un solo vincitore, proclama il campione e si ferma (arrestando così l'intero sistema).
-  Riceve inoltre \texttt{GameTied} a ogni pareggio e lo stampa.
-  È l'\emph{unico} attore che scrive sul terminale.
-  \item \textbf{\texttt{GameActor}} è l'arbitro di una singola sfida.
-  Mantiene come stato privato i due giocatori (con il segno assegnato), la \texttt{Board} corrente, il turno attivo e l'ultima strategia dichiarata da ciascun giocatore.
-  Alla creazione avvia la partita; a ogni \texttt{Move} verifica che il mittente sia il giocatore di turno (altrimenti ignora il messaggio), applica la mossa e valuta l'esito (Figura~\ref{fig:stati}).
-  \item \textbf{\texttt{PlayerActor}} è il bot.
-  Il suo stato è il segno assegnato, il riferimento all'arbitro e la strategia estratta a caso a ogni \texttt{StartGame}.
-  Il giocatore è puramente \emph{reattivo}: a \texttt{StartGame} si limita a memorizzare segno, arbitro e strategia;
-  a ogni \texttt{YourTurn(board)}, compreso quello della prima mossa di X, calcola la mossa con la strategia attiva e risponde con \texttt{Move}.
-  Quando riceve \texttt{Eliminated} si ferma.
-\end{itemize}
+Gli attori sono figli del coordinatore, che è l'attore radice dell'\texttt{ActorSystem}: crea gli $N$ giocatori all'avvio e, a ogni turno, un arbitro per ogni coppia di vincitori.
+Ciascun tipo di attore ha un proprio protocollo, una \texttt{sealed interface Command} di messaggi immutabili (\cref{tab:torneo_attori_protocollo}).
+Il dominio di gioco (\texttt{Board}, \texttt{Mark}, \texttt{Strategy} nel package \texttt{game.api}; \texttt{GameBoard}, \texttt{Strategies} in \texttt{game.core}) è indipendente da Pekko.
+Il giocatore è puramente \emph{reattivo}: a \texttt{StartGame} memorizza segno, arbitro e strategia; a ogni \texttt{YourTurn} calcola la mossa e risponde con \texttt{Move}; a \texttt{Eliminated} termina.
+L'arbitro è l'unico a conoscere la griglia della partita, e il coordinatore l'unico a scrivere a terminale, per cui le righe dei risultati non si interfogliano.
 
-\subsection{Protocollo di comunicazione}
-\label{subsec:attori_protocollo}
-
-\begin{table}[t]
+\begin{table}[H]
   \centering
   \small
-  \begin{tabular}{@{}llp{6.6cm}@{}}
+  \begin{tabular}{@{}llp{6.4cm}@{}}
     \toprule
-    \textbf{Messaggio} & \textbf{Da $\rightarrow$ a} & \textbf{Significato} \\
+    \textbf{Messaggio} & \textbf{Da $\rightarrow$ a} & \textbf{Contenuto} \\
     \midrule
-    \texttt{StartGame(mark, game)} & Game $\rightarrow$ Player & Inizio (o ripetizione) di una partita: segno assegnato e riferimento all'arbitro; il giocatore sceglie la strategia. \\
-    \texttt{YourTurn(board)} & Game $\rightarrow$ Player & È il turno del giocatore, con la scacchiera corrente (immutabile). \\
-    \texttt{Move(player, cell, strategy)} & Player $\rightarrow$ Game & Mossa scelta, con il nome della strategia usata (per la stampa). \\
-    \texttt{Eliminated} & Game $\rightarrow$ Player & Il giocatore ha perso: si ferma. \\
-    \texttt{GameWon(winner, winnerStrategy, loser, loserStrategy, matchIndex)} & Game $\rightarrow$ Tournament & Esito della partita; \texttt{matchIndex} è la posizione della partita nel turno. \\
-    \texttt{GameTied(playerX, strategyX, playerO, strategyO)} & Game $\rightarrow$ Tournament & Pareggio: la partita verrà ripetuta. \\
+    \texttt{StartGame} & arbitro $\rightarrow$ giocatore & segno assegnato e riferimento all'arbitro \\
+    \texttt{YourTurn} & arbitro $\rightarrow$ giocatore & griglia corrente \\
+    \texttt{Move} & giocatore $\rightarrow$ arbitro & cella scelta e nome della strategia usata \\
+    \texttt{Eliminated} & arbitro $\rightarrow$ giocatore & nessuno: il giocatore termina \\
+    \texttt{GameWon} & arbitro $\rightarrow$ coordinatore & vincitore e sconfitto con le rispettive strategie, indice della partita (\texttt{matchIndex}) \\
+    \texttt{GameTied} & arbitro $\rightarrow$ coordinatore & i due giocatori con le rispettive strategie \\
     \bottomrule
   \end{tabular}
-  \caption{Protocolli dei tre tipi di attore.}
-  \label{tab:protocollo}
+  \caption{Messaggi scambiati tra gli attori.}
+  \label{tab:torneo_attori_protocollo}
 \end{table}
 
-\subsection{Svolgimento di una partita}
-\label{subsec:attori_flusso}
-
-La Figura~\ref{fig:sequenza} mostra lo scambio di messaggi di una partita senza pareggio.
-Poiché \texttt{StartGame} e il primo \texttt{YourTurn} sono inviati dallo stesso mittente (l'arbitro) allo stesso destinatario (il giocatore X), la garanzia di ordinamento dei messaggi tra una coppia di attori assicura che il giocatore conosca segno e strategia prima di dover muovere.
-
-\begin{figure}[t]
-  \centering
-  \resizebox{\linewidth}{!}{%
-  \begin{tikzpicture}[
-      head/.style={draw, rounded corners=3pt, minimum width=2.6cm, minimum height=0.8cm, font=\small\ttfamily, fill=gray!10},
-      life/.style={dashed, gray},
-      m/.style={-{Stealth[length=2.2mm]}, thick},
-      lab/.style={font=\scriptsize\ttfamily, above, midway, inner sep=1.5pt}
-    ]
-    \node[head, fill=orange!25] (T) at (0,0) {Tournament};
-    \node[head, fill=blue!15]   (G) at (4.0,0) {Game};
-    \node[head, fill=green!20]  (X) at (8.0,0) {Player X};
-    \node[head, fill=green!20]  (O) at (12.0,0) {Player O};
-
-    \draw[life] (T.south) -- (0,-10.4);
-    \draw[life] (G.south) -- (4.0,-10.4);
-    \draw[life] (X.south) -- (8.0,-10.4);
-    \draw[life] (O.south) -- (12.0,-10.4);
-
-    % messaggi
-    \draw[m, dashed] (0,-1.2) -- (4,-1.2) node[lab] {spawn};
-    \draw[m] (4,-2.1) -- (8,-2.1)   node[lab] {StartGame(X, game)};
-    \draw[m] (4,-2.9) -- (12,-2.9)  node[lab, pos=0.7] {StartGame(O, game)};
-    \draw[m] (4,-3.7) -- (8,-3.7)   node[lab] {YourTurn(board)};
-    \draw[m] (8,-4.5) -- (4,-4.5)   node[lab] {Move(cell, strategy)};
-    \draw[m] (4,-5.3) -- (12,-5.3)  node[lab, pos=0.7] {YourTurn(board)};
-    \draw[m] (12,-6.1) -- (4,-6.1)  node[lab, pos=0.7] {Move(cell, strategy)};
-
-    \node[font=\large] at (4,-6.9) {$\vdots$};
-    \node[font=\scriptsize, anchor=west] at (4.3,-6.9) {mosse alternate fino al tris o alla scacchiera piena};
-
-    \draw[m] (8,-7.7) -- (4,-7.7)   node[lab] {Move(cell, strategy)};
-    \node[font=\scriptsize, anchor=west] at (4.15,-8.1) {tris di X};
-    \draw[m] (4,-8.7) -- (12,-8.7)  node[lab, pos=0.7] {Eliminated};
-    \draw[m] (4,-9.5) -- (0,-9.5)   node[lab] {GameWon(\dots)};
-
-    \draw[very thick] (3.85,-9.85) -- (4.15,-10.15);
-    \draw[very thick] (3.85,-10.15) -- (4.15,-9.85);
-    \draw[very thick] (11.85,-9.15) -- (12.15,-9.45);
-    \draw[very thick] (11.85,-9.45) -- (12.15,-9.15);
-  \end{tikzpicture}}
-  \caption{Diagramma di sequenza di una partita conclusa con la vittoria di X. Le croci indicano l'arresto del \texttt{GameActor} e del giocatore eliminato.}
-  \label{fig:sequenza}
-\end{figure}
-
-Il \texttt{GameActor} si comporta come l'automa di Figura~\ref{fig:stati}.
-Dopo ogni mossa valida:
+\subsection{Svolta di una partita}
+L'arbitro avvia la partita inviando \texttt{StartGame} a entrambi i giocatori e \texttt{YourTurn} a X, poi alterna \texttt{YourTurn} e \texttt{Move} (\cref{fig:torneo_attori_partita}).
+Un \texttt{Move} che non proviene dal giocatore di turno viene ignorato.
+Dopo ogni mossa valida l'arbitro valuta l'esito:
 \begin{itemize}
-  \item \textbf{vittoria:} invia \texttt{Eliminated} al perdente e \texttt{GameWon} al torneo, quindi si ferma;
-  \item \textbf{pareggio} (scacchiera piena senza tris; con 9 celle avviene sempre dopo una mossa di X): invia \texttt{GameTied} al torneo, \emph{scambia i segni} dei due giocatori, azzera la scacchiera e invia nuovamente \texttt{StartGame} a entrambi e \texttt{YourTurn} al nuovo X.
-  Poiché ogni \texttt{StartGame} fa riestrarre la strategia, la partita ripetuta usa strategie nuove;
-  \item \textbf{partita in corso:} inverte il turno e invia \texttt{YourTurn} all'avversario.
+  \item \textbf{partita in corso}: inverte il turno e invia \texttt{YourTurn} all'avversario;
+  \item \textbf{pareggio}: invia \texttt{GameTied} al coordinatore, scambia i segni dei due giocatori e riavvia la partita; poiché ogni \texttt{StartGame} fa riestrarre la strategia, la ripetizione è giocata con modalità nuove;
+  \item \textbf{vittoria}: invia \texttt{Eliminated} allo sconfitto e \texttt{GameWon} al coordinatore, poi termina.
 \end{itemize}
 
-\begin{figure}[t]
-  \centering
-  \begin{tikzpicture}[
-      st/.style={draw, rounded corners=6pt, thick, align=center, minimum width=3.0cm, minimum height=1.1cm, fill=blue!10},
-      fin/.style={draw, double, rounded corners=6pt, thick, align=center, minimum width=3.4cm, minimum height=1.1cm, fill=red!10},
-      tr/.style={-{Stealth[length=2.2mm]}, thick},
-      lab/.style={font=\scriptsize, align=center, inner sep=2pt}
-    ]
-    \node[st]  (X) at (0,0)  {turno di X};
-    \node[st]  (O) at (7,0)  {turno di O};
-    \node[fin] (E) at (3.5,-3.4) {terminata\\[-1pt]\scriptsize (\texttt{Behaviors.stopped})};
-
-    \draw[tr] (X) to[bend left=22] node[lab, above] {\texttt{Move} valida di X, partita in corso\\ $/$ \texttt{YourTurn} a O} (O);
-    \draw[tr] (O) to[bend left=22] node[lab, below] {\texttt{Move} valida di O, partita in corso\\ $/$ \texttt{YourTurn} a X} (X);
-    \draw[tr] (X) to[bend right=15] node[lab, left=3pt, pos=0.35] {tris di X} (E);
-    \draw[tr] (O) to[bend left=15] node[lab, right=3pt, pos=0.35] {tris di O} (E);
-    \draw[tr] (X) to[loop above, looseness=6, min distance=12mm] node[lab, above] {pareggio $/$ \texttt{GameTied}, scambio X$\leftrightarrow$O,\\ reset, \texttt{StartGame}, \texttt{YourTurn}} (X);
-
-    \node[font=\scriptsize, anchor=north west, text width=5.2cm, align=left] at (-1.6,-2.2)
-      {Un \texttt{Move} che non proviene dal giocatore di turno viene ignorato.};
-  \end{tikzpicture}
-  \caption{Automa a stati del \texttt{GameActor}.}
-  \label{fig:stati}
-\end{figure}
-
-\subsection{Struttura del torneo e determinismo degli accoppiamenti}
-\label{subsec:attori_tabellone}
-
-Il \texttt{TournamentActor} tiene in una mappa ordinata (\texttt{TreeMap}) i vincitori del turno corrente, indicizzati per posizione della partita (\texttt{matchIndex}).
-La partita $i$ del turno oppone i giocatori in posizione $2i$ e $2i+1$ della lista dei partecipanti; il suo vincitore viene salvato con chiave $i$.
-Quando la mappa contiene tutti i vincitori attesi, i valori, \emph{ordinati per indice}, formano la lista dei partecipanti del turno successivo (Figura~\ref{fig:bracket}).
-In questo modo il vincitore della partita $m_0$ incontra sempre quello di $m_1$, quello di $m_2$ quello di $m_3$, e così via, indipendentemente dall'ordine di arrivo dei messaggi \texttt{GameWon}.
-Il non determinismo rimane solo sulla \emph{durata} delle partite e sul loro esito, non sulla struttura del tabellone.
-
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[
-      pl/.style={draw, rounded corners=2pt, fill=green!20, minimum width=1.6cm, minimum height=0.55cm, font=\scriptsize\ttfamily},
-      gm/.style={draw, circle, fill=blue!15, minimum size=0.9cm, font=\scriptsize, thick},
-      win/.style={draw, rounded corners=3pt, fill=orange!30, minimum height=0.7cm, font=\small\bfseries, thick},
-      hd/.style={font=\small\bfseries}
-    ]
-    \foreach \i in {0,...,7} { \node[pl] (P\i) at (0,{7-\i}) {player-\i}; }
+      head/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.7cm,
+        minimum width=2.4cm, font=\small},
+      life/.style={dashed, gray},
+      msg/.style={-{Stealth}, thick},
+      lab/.style={above, font=\ttfamily\footnotesize},
+      note/.style={anchor=north west, font=\small\itshape, fill=white,
+        draw, rounded corners=2pt, inner sep=3pt}]
+    \foreach \name/\x/\text in {c/0/tournament, a/4/game, x/8/player X, o/12/player O} {
+      \node[head] (\name) at (\x, 0) {\text};
+      \draw[life] (\x, -0.35) -- (\x, -11.0);
+    }
+    % creation of the referee
+    \draw[msg, dashed] (0, -0.9) -- node[lab] {spawn} (4, -0.9);
+    % tie loop frame
+    \draw[rounded corners=2pt] (2.0, -1.3) rectangle (13.3, -8.7);
+    \node[note] at (2.0, -1.3) {repeat on tie, swapping X and O};
+    % new game
+    \draw[msg] (4, -2.4) -- node[lab] {StartGame} (8, -2.4);
+    \draw[msg] (4, -3.1) -- node[lab, pos=0.75] {StartGame} (12, -3.1);
+    \draw[msg] (4, -3.8) -- node[lab] {YourTurn (board)} (8, -3.8);
+    % moves
+    \draw[msg] (8, -4.5) -- node[lab] {Move} (4, -4.5);
+    \draw[msg] (4, -5.2) -- node[lab, pos=0.75] {YourTurn (board)} (12, -5.2);
+    \draw[msg] (12, -5.9) -- node[lab, pos=0.25] {Move} (4, -5.9);
+    \node[font=\large, fill=white] at (4, -6.6) {$\vdots$};
+    \node[font=\small\itshape, anchor=west] at (4.3, -6.6) {moves alternate until the game is over};
+    \draw[msg] (8, -7.3) -- node[lab] {Move} (4, -7.3);
+    % tie
+    \node[font=\small\itshape, fill=white, anchor=west] at (4.2, -7.75) {if the board is full};
+    \draw[msg] (4, -8.35) -- node[lab] {GameTied} (0, -8.35);
+    % winner
+    \node[font=\small\itshape, fill=white, anchor=west] at (4.2, -9.05) {if there is a winner};
+    \draw[msg] (4, -9.6) -- node[lab, pos=0.75] {Eliminated} (12, -9.6);
+    \draw[msg] (4, -10.2) -- node[lab] {GameWon} (0, -10.2);
+    % stopped actors
+    \draw[very thick] (3.85, -10.45) -- (4.15, -10.75);
+    \draw[very thick] (3.85, -10.75) -- (4.15, -10.45);
+    \draw[very thick] (11.85, -9.85) -- (12.15, -10.15);
+    \draw[very thick] (11.85, -10.15) -- (12.15, -9.85);
+  \end{tikzpicture}}
+  \caption{Messaggi scambiati in una partita; l'\texttt{Eliminated} va allo sconfitto, qui O. Le croci indicano l'arresto dell'arbitro e del giocatore eliminato. Tutti i messaggi sono asincroni.}
+  \label{fig:torneo_attori_partita}
+\end{figure}
 
+Il coordinatore riceve i risultati nell'ordine in cui le partite finiscono, ma li salva in una mappa ordinata per \texttt{matchIndex}.
+Quando ne ha ricevuti tanti quante le partite del turno, i vincitori, \emph{ordinati per indice}, formano la lista dei partecipanti del turno successivo (\cref{fig:torneo_attori_tabellone}):
+il vincitore della partita $m_0$ incontra sempre quello di $m_1$, quello di $m_2$ quello di $m_3$, e così via.
+Il non determinismo riguarda solo durata ed esito delle partite, non la struttura del tabellone.
+Quando resta un solo vincitore il coordinatore proclama il campione e termina l'\texttt{ActorSystem}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+      pl/.style={draw, rounded corners=2pt, fill=orange!30, draw=orange!70!black,
+        minimum width=1.6cm, minimum height=0.55cm, font=\scriptsize\ttfamily},
+      gm/.style={draw=blue!60!black, circle, fill=blue!20, minimum size=0.9cm, font=\scriptsize},
+      win/.style={draw=green!50!black, rounded corners=2pt, fill=green!20, minimum height=0.7cm, font=\small},
+      hd/.style={font=\small\itshape}]
+    \foreach \i in {0,...,7} { \node[pl] (P\i) at (0,{7-\i}) {player-\i}; }
     \node[gm] (M10) at (3.2,6.5) {$m_0$};
     \node[gm] (M11) at (3.2,4.5) {$m_1$};
     \node[gm] (M12) at (3.2,2.5) {$m_2$};
@@ -288,57 +210,56 @@ Il non determinismo rimane solo sulla \emph{durata} delle partite e sul loro esi
     \node[gm] (M20) at (6.4,5.5) {$m_0$};
     \node[gm] (M21) at (6.4,1.5) {$m_1$};
     \node[gm] (M30) at (9.6,3.5) {$m_0$};
-    \node[win] (W) at (12.2,3.5) {Campione};
-
+    \node[win] (W) at (12.2,3.5) {winner};
     \draw[thick] (P0.east) -| (M10.west); \draw[thick] (P1.east) -| (M10.west);
     \draw[thick] (P2.east) -| (M11.west); \draw[thick] (P3.east) -| (M11.west);
     \draw[thick] (P4.east) -| (M12.west); \draw[thick] (P5.east) -| (M12.west);
     \draw[thick] (P6.east) -| (M13.west); \draw[thick] (P7.east) -| (M13.west);
-
     \draw[thick] (M10.east) -| (M20.west); \draw[thick] (M11.east) -| (M20.west);
     \draw[thick] (M12.east) -| (M21.west); \draw[thick] (M13.east) -| (M21.west);
     \draw[thick] (M20.east) -| (M30.west); \draw[thick] (M21.east) -| (M30.west);
     \draw[thick, -{Stealth}] (M30.east) -- (W.west);
-
-    \node[hd] at (0,8.1) {Giocatori};
-    \node[hd] at (3.2,8.1) {Turno 1};
-    \node[hd] at (6.4,8.1) {Semifinali};
-    \node[hd] at (9.6,8.1) {Finale};
-  \end{tikzpicture}}
-  \caption{Tabellone con $m = 3$ ($N = 8$). Ogni cerchio è un \texttt{GameActor}; l'indice $m_i$ è la chiave con cui il torneo registra il vincitore.}
-  \label{fig:bracket}
+    \node[hd] at (0,8.0) {players};
+    \node[hd] at (3.2,8.0) {round 1};
+    \node[hd] at (6.4,8.0) {round 2};
+    \node[hd] at (9.6,8.0) {round 3};
+  \end{tikzpicture}
+  \caption{Tabellone con $m = 3$. Ogni cerchio è un arbitro; l'indice $m_i$ è la chiave con cui il coordinatore registra il vincitore.}
+  \label{fig:torneo_attori_tabellone}
 \end{figure}
 
-\subsection{Scelte di progetto e analisi di concorrenza}
-\label{subsec:attori_scelte}
+Alcune considerazioni sulla concorrenza:
+\begin{itemize}
+  \item \textbf{Assenza di deadlock}: nessun attore si blocca in attesa di una risposta, perché l'invio non è bloccante e ogni attore agisce solo reagendo a un messaggio; non esistono quindi attese circolari.
+  \item \textbf{Ordine dei messaggi}: Pekko garantisce l'ordine tra una stessa coppia mittente-destinatario, quindi \texttt{StartGame} precede sempre il primo \texttt{YourTurn} dello stesso arbitro, e il giocatore conosce segno e strategia prima di muovere.
+  \item \textbf{Pareggi e terminazione}: due giocatori \texttt{smart} pareggiano sempre, ma la strategia viene riestratta a ogni ripetizione, quindi la probabilità che una sfida non si concluda dopo $k$ tentativi tende a zero; il torneo termina con probabilità 1, senza un limite deterministico sul numero di partite.
+  \item \textbf{Calcolo bloccante}: la modalità \emph{smart} usa l'algoritmo \emph{minimax} dentro il gestore di \texttt{YourTurn}, e occupa un thread del dispatcher per tutta la durata del calcolo. Per limitarne il costo, sulla griglia vuota (dove tutte le mosse valgono 0 con gioco ottimo) la prima mossa è scelta a caso; a parità di punteggio la scelta tra le mosse migliori è casuale. Dalla seconda mossa lo spazio da esplorare è di poche decine di migliaia di posizioni, trascurabile per i valori di $m$ usati.
+\end{itemize}
 
-\begin{description}
-  \item[Assenza di memoria condivisa.] Ogni attore possiede il proprio stato; i messaggi sono \texttt{record} immutabili e le scacchiere sono strutture persistenti.
-  Non sono usati lock, monitor o semafori.
-  \item[Un arbitro per partita.] Il \texttt{GameActor} serializza le mosse della partita, quindi le regole di gioco (turno, validità, esito) sono applicate in un solo punto e i giocatori non possono violarle.
-  Il parallelismo tra partite deriva dal fatto che ogni turno crea tanti arbitri indipendenti.
-  \item[Barriera di turno tramite conteggio.] Il torneo sa quante partite attende (\texttt{expectedGames}, pari a metà dei partecipanti) e avvia il turno successivo solo dopo aver ricevuto altrettanti \texttt{GameWon}.
-  Poiché il torneo è un attore, il conteggio non richiede alcuna sincronizzazione.
-  \item[Tabellone deterministico.] Come visto, il vincitore è registrato per \texttt{matchIndex}, non per ordine di arrivo.
-  \item[Strategia per partita.] La scelta tra \texttt{random} e \texttt{smart} avviene a ogni \texttt{StartGame}, quindi a ogni partita e a ogni ripetizione dopo un pareggio.
-  \begin{itemize}
-    \item \texttt{random} sceglie una cella libera con distribuzione uniforme.
-    \item \texttt{smart} usa minimax: valuta ricorsivamente tutte le continuazioni assumendo che entrambi giochino al meglio.
-    Il punteggio di una vittoria è $1 + (\text{celle libere})$ (più è rapida, più vale), quello di una sconfitta è l'opposto, un pareggio vale $0$.
-    Sulla scacchiera vuota tutte le mosse valgono $0$ (con gioco ottimo la partita è un pareggio), quindi \texttt{smart} sceglie la prima mossa a caso:
-    la qualità del gioco non cambia, ma si evita la ricerca esaustiva più costosa.
-  \end{itemize}
-  \item[Calcolo bloccante nell'attore.] Il minimax gira nel gestore del messaggio \texttt{YourTurn} e occupa un thread del dispatcher per la sua durata.
-  Dalla seconda mossa in poi lo spazio da esplorare è di poche decine di migliaia di posizioni, quindi il costo è trascurabile per i valori di $m$ usati; è un limite noto per tornei molto grandi.
-  \item[Pareggi e terminazione.] Due giocatori \texttt{smart} pareggiano sempre, ma poiché la strategia viene riestratta a ogni ripetizione, la probabilità che una sfida non si concluda dopo $k$ tentativi tende a zero:
-  il torneo termina con probabilità $1$, senza un limite deterministico sul numero di partite.
-  Lo scambio dei segni dopo un pareggio rende equa l'alternanza della prima mossa.
-  \item[Nessuna interferenza tra partite ripetute.] Dopo un pareggio tutti i messaggi della partita precedente sono già stati consumati (ogni mossa genera esattamente un messaggio successivo e l'arbitro riparte solo dopo aver ricevuto l'ultima),
-  e comunque l'arbitro ignora le mosse provenienti dal giocatore non di turno.
-  \item[Output centralizzato.] Solo il \texttt{TournamentActor} stampa, perciò le righe di risultato non risultano mai interfogliate.
-  \item[Terminazione.] Quando il campione è proclamato, il \texttt{TournamentActor}, che è l'attore radice, si ferma e con esso l'\texttt{ActorSystem}.
-  \item[Validazione.] Il numero di turni $m$ deve essere compreso tra $1$ e $10$ (fino a 1024 giocatori), per evitare overflow di $2^m$ e un numero eccessivo di attori.
-\end{description}
+\subsection{Output di esempio}
+Il programma riceve il numero di turni $m$ (3 di default, valore ammesso da 1 a 10), crea $2^m$ giocatori e stampa i risultati man mano che le partite terminano, preceduti dall'intestazione del turno.
+Ad esempio, con otto giocatori produce:
+\begin{lstlisting}[style=terminal, basicstyle=\ttfamily\fontsize{7.5}{9.2}\selectfont]
+$ ./gradlew :actors:run --args=3
+@@Starting tournament with 8 players (3 rounds)
+@@--- Round 1 of 3 ---
+@@  [Round 1] player-7 (smart) defeated player-6 (random)
+@@  [Round 1] player-5 (smart) defeated player-4 (random)
+@@  [Round 1] player-1 (smart) defeated player-0 (random)
+@@  [Round 1] TIE between player-2 [smart] and player-3 [smart] - replaying...
+@@  [Round 1] TIE between player-3 [random] and player-2 [smart] - replaying...
+@@  [Round 1] TIE between player-2 [smart] and player-3 [smart] - replaying...
+@@  [Round 1] player-3 (smart) defeated player-2 (random)
+@@--- Round 2 of 3 ---
+@@  [Round 2] player-5 (smart) defeated player-7 (random)
+@@  [Round 2] TIE between player-1 [smart] and player-3 [smart] - replaying...
+@@  [Round 2] player-3 (smart) defeated player-1 (random)
+@@--- Round 3 of 3 ---
+@@  [Round 3] player-3 (random) defeated player-5 (random)
+@@=== Tournament Winner: player-3 ===
+\end{lstlisting}
+Si noti che le partite del primo turno terminano in ordine sparso (7, 5, 1, 3), ma gli accoppiamenti successivi sono quelli del tabellone: 1 contro 3 e 5 contro 7 in semifinale.
+Dai pareggi si vede inoltre lo scambio dei segni (nel secondo pareggio player-3 gioca come X) e la strategia riestratta a ogni ripetizione.
 
 % ======================================================
 %

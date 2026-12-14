@@ -11,8 +11,9 @@ Gli aggiornamenti dinamici dell'inventario sono realizzati come pubblicazione pr
 
 Per separare la logica di ricerca dall'interfaccia grafica è stato adottato il pattern MVC: la libreria non dipende da Swing, e vista e controller comunicano esclusivamente tramite flussi reattivi.
 
-La vista espone due flussi \texttt{Observable} distinti, su cui vengono pubblicati gli eventi di start (con la cartella da analizzare) e di stop generati dall'utente tramite l'interfaccia, e a cui il controller si sottoscrive.
-Alla ricezione di una notifica su uno di questi flussi, il controller invoca il corrispondente metodo di inizio o fine scansione, implementato secondo il paradigma reattivo.
+La vista espone due flussi \texttt{Observable} distinti, su cui vengono pubblicati gli eventi di start (con la cartella da analizzare) e di stop generati dall'utente tramite l'interfaccia.
+Il controller si sottoscrive al solo flusso di start, e compone lo stop all'interno della pipeline di ogni ricerca.
+
 La struttura complessiva delle classi è riportata in \cref{fig:reactive_uml}.
 
 \begin{figure}[H]
@@ -97,21 +98,27 @@ L'effetto del parallelismo tra i thread è riportato nella \cref{fig:reactive_pi
 % ======================================================
 \needspace{4\baselineskip}
 \section{Aggiornamenti dell'inventario}
-Il controller, durante la sottoscrizione al canale \texttt{Observable}, definisce come handler dei messaggi il metodo \texttt{startSearch(directory)}.
-Inizialmente interrompe un'eventuale scansione precedentemente avviata e pulisce la vista, per poi iniziare l'effettiva ricerca dei PDF.
-Richiede alla libreria implementata il \texttt{Flowable<PdfInfo>} descritto in precedenza, su cui esegue successivamente:
+Il controller si sottoscrive al canale degli eventi di start della vista, trasformando ogni directory ricevuta in una nuova ricerca tramite \texttt{switchMapCompletable}.
+Questo operatore garantisce inoltre che sia attiva una sola ricerca alla volta: all'arrivo di una nuova richiesta, la sottoscrizione alla ricerca precedente viene annullata automaticamente.
+
+Ogni ricerca richiede alla libreria il \texttt{Flowable<PdfInfo>} descritto in precedenza, su cui vengono applicati:
 \begin{itemize}
     \item \texttt{buffer}: raggruppa i \texttt{PdfInfo} in pacchetti da 50 oggetti (o meno nel caso scada il timeout di 200 millisecondi) per non intasare di aggiornamenti la vista;
     \item \texttt{filter}: filtra i pacchetti vuoti, ottenuti nel caso in cui scade il timeout senza aver trovato alcun PDF;
-    \item \texttt{subscribe}: fa partire effettivamente il canale \texttt{Flowable}, specificando come handler di ricezione, errore e fine ricerca gli appositi metodi di aggiornamento della vista.
+    \item \texttt{doOnComplete}, \texttt{doOnError}: aggiornano la vista al completamento della ricerca e in caso di errore;
+    \item \texttt{onErrorComplete}: converte l'errore in un completamento, così che il fallimento di una ricerca non termini la catena principale e le richieste di start successive possano essere gestite;
+    \item \texttt{takeUntil}: interrompe la ricerca alla ricezione di un evento di stop (vedi \cref{sec:stop_reactive});
+    \item \texttt{doOnNext}, \texttt{doOnSubscribe}: aggiornano la vista a ogni pacchetto prodotto e all'avvio della ricerca;
+    \item \texttt{ignoreElements}: trasforma il \texttt{Flowable} in un \texttt{Completable}, poiché i pacchetti sono già stati notificati alla vista da \texttt{doOnNext} e al controller interessa solo il termine della ricerca.
 \end{itemize}
 Il raggruppamento dei risultati in pacchetti è illustrato in \cref{fig:reactive_updates}.
 
-L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizzato in un attributo del controller, così da permettere l'interruzione della produzione di oggetti nel canale \texttt{Flowable}.
+Il \texttt{Completable} così ottenuto, come il \texttt{Flowable}, è di tipo \emph{cold}: la ricerca riparte quindi da capo a ogni sottoscrizione.
+Il consumer di completamento specificato dal controller è vuoto, poiché tutta la gestione della vista è già dichiarata nella pipeline descritta in precedenza, e comunque non verrebbe mai invocato finché il canale delle richieste di start resta aperto (potenzialmente per tutta la vita dell'app).
 
 \begin{figure}[H]
   \centering
-  \resizebox{0.9\textwidth}{!}{%
+  \resizebox{0.89\textwidth}{!}{%
   \begin{tikzpicture}[x=1cm, y=1cm,
       res/.style={circle, fill=green!35, draw=green!50!black,
                   minimum size=0.28cm, inner sep=0pt},
@@ -125,22 +132,22 @@ L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizz
       spawn/.style={-{Stealth}, gray}]
 
     % lane labels
-    \node[anchor=east, font=\small] at (-0.3, 2)  {\texttt{readPdf}};
-    \node[anchor=east, font=\small] at (-0.3, 0)  {\texttt{buffer}};
-    \node[anchor=east, font=\small] at (-0.3, -2) {EDT};
+    \node[anchor=east, font=\small] at (-0.3, 1.2) {\texttt{readPdf}};
+    \node[anchor=east, font=\small] at (-0.3, 0)   {\texttt{buffer}};
+    \node[anchor=east, font=\small] at (-0.3, -2)  {EDT};
 
     % upstream lane
-    \draw[gray!50] (0, 2) -- (12.2, 2);
+    \draw[gray!50] (0, 1.2) -- (12.2, 1.2);
 
     % window boundaries and closing reason
     \foreach \x/\why in {0/{}, 4/{200 ms}, 8/{200 ms}, 11.5/{50 items}} {
-      \draw[bound] (\x, 2.6) -- (\x, -0.6);
-      \node[font=\scriptsize, gray, anchor=south] at (\x, 2.65) {\why};
+      \draw[bound] (\x, 1.8) -- (\x, -0.6);
+      \node[font=\scriptsize, gray, anchor=south] at (\x, 1.85) {\why};
     }
 
-    % results arriving: window 1 (3 items), window 2 (none), window 3 (50 items)
-    \foreach \x in {0.8, 1.9, 3.1} \node[res] at (\x, 2) {};
-    \foreach \x in {8.3, 8.6, ..., 11.3} \node[res] at (\x, 2) {};
+    % results arriving
+    \foreach \x in {0.8, 1.9, 3.1} \node[res] at (\x, 1.2) {};
+    \foreach \x in {8.3, 8.6, ..., 11.3} \node[res] at (\x, 1.2) {};
 
     % buffer lane: emitted lists
     \node[batch] at (4, 0)    {3 PDF};
@@ -158,7 +165,7 @@ L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizz
     % time axis
     \draw[-{Stealth}, gray] (0, -3) -- (12.6, -3) node[right, font=\scriptsize] {time};
   \end{tikzpicture}}
-  \caption{Raggruppamento dei risultati con \texttt{buffer(200 ms, 50)}: ogni finestra produce un pacchetto allo scadere del tempo o al raggiungimento di 50 elementi (e uno finale al completamento). I pacchetti vuoti vengono scartati dal \texttt{filter}, e la vista viene aggiornata una sola volta per pacchetto.}
+  \caption{Raggruppamento dei risultati: ogni finestra produce un pacchetto allo scadere del tempo o al raggiungimento di 50 elementi. I pacchetti vuoti vengono scartati dal \texttt{filter}, e la vista viene aggiornata una sola volta per pacchetto.}
   \label{fig:reactive_updates}
 \end{figure}
 
@@ -168,11 +175,11 @@ L'oggetto \texttt{Disposable} restituito dalla \texttt{subscribe} viene memorizz
 %
 % ======================================================
 \section{Interruzione del processo}
-Come accade per l'inizio della ricerca, anche per lo stop il controller si sottoscrive al canale \texttt{Observable} della vista, specificando l'handler \texttt{stopSearch()}.
-Il metodo controlla che ci sia effettivamente una ricerca in corso, per poi invocare il metodo \texttt{dispose()} sull'oggetto \texttt{Disposable} della ricerca corrente e infine aggiornare la vista.
-L'annullamento risale la pipeline fino alla visita dell'albero: il \texttt{PathEmittingVisitor} controlla \texttt{isCancelled()} a ogni file e, se la sottoscrizione è stata annullata, restituisce \texttt{FileVisitResult.TERMINATE}, così la scansione si ferma realmente invece di proseguire in background.
+\label{sec:stop_reactive}
+Lo stop è modellato come un evento all'interno della pipeline di ricerca, tramite l'operatore \texttt{takeUntil}: il canale \texttt{Observable} di stop della vista è sottoscritto solo per la durata della ricerca in corso, e alla ricezione di un evento la ricerca viene annullata e la vista notificata.
+L'annullamento risale la pipeline fino alla visita dell'albero: il \texttt{PathEmittingVisitor} controlla \texttt{isCancelled()} a ogni file e,
+se la sottoscrizione è stata annullata, restituisce \texttt{FileVisitResult.TERMINATE}, così la scansione si ferma realmente invece di proseguire in background.
 Le sottoscrizioni delle letture in corso vengono annullate e i loro risultati scartati.
-
 
 % ======================================================
 %

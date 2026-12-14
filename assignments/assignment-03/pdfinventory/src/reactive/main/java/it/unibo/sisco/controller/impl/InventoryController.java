@@ -5,7 +5,8 @@ import java.util.concurrent.TimeUnit;
 
 import com.google.common.base.Preconditions;
 
-import io.reactivex.rxjava3.disposables.CompositeDisposable;
+import io.reactivex.rxjava3.core.BackpressureStrategy;
+import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.disposables.Disposable;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import it.unibo.sisco.controller.api.Controller;
@@ -24,8 +25,7 @@ public class InventoryController implements Controller {
 
     private final PdfInventoryLibrary inventory;
     private final PdfInventoryView view;
-    private Disposable currentSearch;
-    private final CompositeDisposable subscriptions = new CompositeDisposable();
+    private Disposable subscription;
 
     /**
      * Creates a controller for the given inventory library and view.
@@ -47,46 +47,33 @@ public class InventoryController implements Controller {
      */
     @Override
     public synchronized void subscribe() {
-        Preconditions.checkState(this.subscriptions.size() == 0, "Controller already subscribed");
-        this.subscriptions.add(this.view.getStartRequests().subscribe(
-            this::startSearch,
-            error -> this.view.showError(error.getMessage())
-        ));
-        this.subscriptions.add(this.view.getStopRequests().subscribe(
-            x -> this.stopSearch(),
-            error -> this.view.showError(error.getMessage())
-        ));
-    }
-
-    /**
-     * Starts a search, batching emitted results before updating the view.
-     *
-     * @param directory the directory to search
-     */
-    private synchronized void startSearch(final File directory) {
-        this.stopSearch();
-        this.view.resetView();
-        this.view.notifyStarted();
-        this.currentSearch = this.inventory.getPdfInventory(directory)
-            .buffer(BATCH_MAX_MILLIS, TimeUnit.MILLISECONDS, BATCH_MAX_SIZE)
-            .filter(batch -> !batch.isEmpty())
+        Preconditions.checkState(this.subscription == null, "Controller already subscribed");
+        this.subscription = this.view.getStartRequests()
+            .switchMapCompletable(this::search)
             .subscribe(
-                this.view::addPdfItems,
-                error -> {
-                    this.view.showError(String.valueOf(error.getMessage()));
-                    this.view.notifyCompleted();
-                },
-                this.view::notifyCompleted
+                () -> { },
+                error -> this.view.showError(String.valueOf(error.getMessage()))
             );
     }
 
-    /**
-     * Stops the active search and updates the view.
-     */
-    private synchronized void stopSearch() {
-        if (this.currentSearch != null && !this.currentSearch.isDisposed()) {
-            this.currentSearch.dispose();
-            this.view.notifyStopped();
-        }
+    private Completable search(final File directory) {
+        return this.inventory.getPdfInventory(directory)
+            .doOnSubscribe(s -> {
+                this.view.resetView();
+                this.view.notifyStarted();
+            })
+            .buffer(BATCH_MAX_MILLIS, TimeUnit.MILLISECONDS, BATCH_MAX_SIZE)
+            .filter(batch -> !batch.isEmpty())
+            .doOnComplete(this.view::notifyCompleted)
+            .doOnError(error -> {
+                this.view.showError(String.valueOf(error.getMessage()));
+                this.view.notifyCompleted();
+            })
+            .onErrorComplete()
+            .takeUntil(this.view.getStopRequests()
+                .doOnNext(x -> this.view.notifyStopped())
+                .toFlowable(BackpressureStrategy.LATEST))
+            .doOnNext(this.view::addPdfItems)
+            .ignoreElements();
     }
 }

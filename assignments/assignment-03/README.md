@@ -6,7 +6,7 @@ v1.0.0-20261203
 
 The assignment concerns 3 points.
 
-1) Implement a library providing an **asynchronous method** called `getPFDInventory`. The method has a single parameter - a directory D - and it must returns (asynchronously) an inventory, containing information about all PDF files found in the directory D (and in subdirectories, recursively), including - for each PDF file - its name, location, and number of pages. To work with PDF files, the [Apache PDFBox library](https://pdfbox.apache.org/) can be used. A simple example of usage is provided in the repo.
+1) Implement a library providing an **asynchronous method** called `getPdfInventory`. The method has a single parameter - a directory D - and it must returns (asynchronously) an inventory, containing information about all PDF files found in the directory D (and in subdirectories, recursively), including - for each PDF file - its name, location, and number of pages. To work with PDF files, the [Apache PDFBox library](https://pdfbox.apache.org/) can be used. A simple example of usage is provided in the repo.
 
     The library and the example program must be developed using two different programming approaches:
       1. **Asynchronous programming** based on event-loops;

@@ -136,6 +136,7 @@ public final class TournamentActor extends AbstractBehavior<Message> {
         if (winners.size() == 1) {
             System.out.println("Winner: " + winners.get(0).path().name());
             getContext().getSystem().terminate();
+            return Behaviors.stopped();
         }
         this.currentRound++;
         startRound(winners);

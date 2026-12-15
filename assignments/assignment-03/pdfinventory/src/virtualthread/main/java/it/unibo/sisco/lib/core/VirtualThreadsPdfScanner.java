@@ -1,13 +1,13 @@
 package it.unibo.sisco.lib.core;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Semaphore;
 
 import org.apache.pdfbox.Loader;
@@ -58,16 +58,23 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      * {@inheritDoc}
      *
      * <p>
-     * The future completes exceptionally with an {@link UncheckedIOException} if
-     * the directory cannot be listed. Unreadable subdirectories are skipped.
+     * The future completes exceptionally with a {@link CompletionException},
+     * whose cause is the {@link IOException}, if the directory cannot be
+     * listed. Unreadable subdirectories are skipped.
      *
      * @throws NullPointerException if {@code directory} is {@code null}
      */
     @Override
     public CompletableFuture<List<PdfInfo>> getPdfInventory(final Path directory) {
         Preconditions.checkNotNull(directory, "directory must not be null");
-        return CompletableFuture.supplyAsync(() -> scan(directory.toAbsolutePath().normalize()),
-                Thread::startVirtualThread);
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return scan(directory.toAbsolutePath().normalize());
+            } catch (final IOException e) {
+                // not wrapped again by CompletableFuture: join() throws it with e as cause
+                throw new CompletionException(e);
+            }
+        }, Thread::startVirtualThread);
     }
 
     /**
@@ -78,14 +85,11 @@ public final class VirtualThreadsPdfScanner implements PdfScanner {
      *
      * @param directory the root of the tree
      * @return the PDF files that could be read
+     * @throws IOException if the directory cannot be listed
      */
-    private List<PdfInfo> scan(final Path directory) {
+    private List<PdfInfo> scan(final Path directory) throws IOException {
         final List<CompletableFuture<Optional<PdfInfo>>> reads = new ArrayList<>();
-        try {
-            Files.walkFileTree(directory, new PdfFinder(directory, pdf -> reads.add(startRead(pdf))));
-        } catch (final IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        Files.walkFileTree(directory, new PdfFinder(directory, pdf -> reads.add(startRead(pdf))));
         return reads.stream().map(CompletableFuture::join).flatMap(Optional::stream).toList();
     }
 

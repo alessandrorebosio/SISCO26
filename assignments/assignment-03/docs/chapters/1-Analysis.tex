@@ -10,7 +10,7 @@
 
 \subsection{Descrizione}
 \label{sec:pdf_descrizione}
-Si vuole realizzare una libreria, \texttt{Lib}, con un metodo \textbf{asincrono} \texttt{getPdfInventory} che riceve una directory $D$ e restituisce l'\emph{inventario} dei file PDF contenuti in $D$ e nelle sue sottodirectory, a qualsiasi livello: per ogni file il \textbf{nome}, la \textbf{posizione} e il \textbf{numero di pagine}, letto con \emph{Apache PDFBox}.
+Si vuole realizzare una libreria, con un metodo \textbf{asincrono} \texttt{getPdfInventory} che riceve una directory $D$ e restituisce l'\emph{inventario} dei file PDF contenuti in $D$ e nelle sue sottodirectory, a qualsiasi livello: per ogni file il \textbf{nome}, la \textbf{posizione} e il \textbf{numero di pagine}, letto con \emph{Apache PDFBox}.
 Chi chiama il metodo non resta bloccato, ma riceve l'inventario più tardi, quando è pronto.
 
 \subsection{Aspetti rilevanti per la concorrenza}

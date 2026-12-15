@@ -16,11 +16,12 @@ import it.unibo.sisco.game.api.Strategy;
 
 /**
  * A collection of predefined strategies for the Tic-Tac-Toe game.
+ *
+ * @author Alessandro Rebosio
  */
 public final class Strategies {
 
     private static final int SIDE = 3;
-private static final int BOARD_CELLS = SIDE * SIDE;
 
     /**
      * Prevents instantiation of this utility class.
@@ -63,7 +64,7 @@ private static final int BOARD_CELLS = SIDE * SIDE;
             public int move(final Board board, final Mark mark) {
                 checkMove(board, mark);
                 final List<Integer> free = board.free();
-                if (free.size() == BOARD_CELLS) {
+                if (free.size() == SIDE * SIDE) {
                     return free.get(ThreadLocalRandom.current().nextInt(free.size()));
                 }
                 return bestMove(board, mark);

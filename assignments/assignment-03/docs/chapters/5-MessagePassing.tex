@@ -14,68 +14,24 @@
 
 % ======================================================
 %
-% 5.1 - DESCRIZIONE DEL PROBLEMA
-%
-% ======================================================
-\section{Descrizione del problema}
-\label{sec:torneo_descrizione}
-
-Si vuole realizzare un torneo a eliminazione diretta del gioco \emph{Tic-Tac-Toe} disputato da $N = 2^m$ giocatori automatici (\emph{bot}) attraverso $m$ turni successivi.
-A ogni turno i giocatori ancora in gara vengono accoppiati due a due e disputano \emph{in parallelo} le rispettive partite:
-\begin{itemize}
-  \item al primo turno si giocano $2^{m-1}$ partite contemporaneamente;
-  \item i vincitori accedono al turno successivo, dove si giocano $2^{m-2}$ partite in parallelo, e così via fino alla finale, che decreta il vincitore del torneo.
-\end{itemize}
-Con $m = 3$, ad esempio, si hanno 8 giocatori: 4 partite al primo turno, 2 semifinali e una finale.
-
-Il comportamento dei giocatori e del torneo segue tre regole:
-\begin{enumerate}
-  \item \textbf{Scelta della strategia per partita.} All'inizio di ogni singola partita ciascun giocatore sceglie a caso la modalità con cui affrontarla:
-  \texttt{random}, che sceglie la mossa a caso tra le celle libere, oppure \texttt{smart}, che sceglie la mossa migliore dato lo stato corrente della griglia.
-  \item \textbf{Gestione dei pareggi.} Se una partita termina in parità viene ripetuta da capo tra gli stessi due sfidanti.
-  \item \textbf{Visualizzazione dei risultati.} I risultati degli incontri vengono mostrati a terminale, turno per turno, fino alla proclamazione del vincitore.
-\end{enumerate}
-
-Dal punto di vista della concorrenza l'intero sistema deve seguire il paradigma \emph{message passing}:
-non è ammessa memoria condivisa né l'uso di meccanismi di mutua esclusione tradizionali (lock, monitor, semafori).
-Ogni entità incapsula il proprio stato locale e interagisce con le altre esclusivamente inviando e ricevendo messaggi immutabili.
-
-\subsection{Aspetti rilevanti dal punto di vista concorrente}
-\label{subsec:torneo_analisi}
-
-\begin{itemize}
-  \item \textbf{Parallelismo tra partite, sequenzialità dentro la partita.}
-  Le partite dello stesso turno sono indipendenti e possono procedere concorrentemente;
-  all'interno di una partita, invece, le mosse sono strettamente alternate e quindi sequenziali per costruzione.
-  \item \textbf{Barriera di fine turno.} Il turno successivo può iniziare solo quando tutte le partite del turno corrente sono concluse:
-  serve un punto di sincronizzazione che, senza lock, deve essere realizzato con soli messaggi.
-  \item \textbf{Ordine di completamento non deterministico.} Le partite finiscono in ordine imprevedibile;
-  se gli accoppiamenti del turno successivo dipendessero da tale ordine, il tabellone cambierebbe a ogni esecuzione.
-  \item \textbf{Ripetizione dei pareggi.} Il numero di partite giocate non è limitato a priori: la terminazione del torneo è garantita solo in senso probabilistico (Sezione~\ref{subsec:attori_scelte}).
-  \item \textbf{Calcolo della mossa \texttt{smart}.} La ricerca esaustiva (minimax) è un'operazione CPU-bound che occupa il thread su cui gira l'attore per tutta la sua durata.
-  \item \textbf{Output coerente.} Più partite in parallelo che scrivono sul terminale produrrebbero righe interfogliate, se la stampa non fosse centralizzata.
-\end{itemize}
-
-% ======================================================
-%
 % 5.2 - ATTORI
 %
 % ======================================================
 \section{Versione con attori}
 \label{sec:torneo_attori}
 
-\subsection{Dominio di gioco}
-Nel \emph{modello ad attori}, realizzato con \textbf{Apache Pekko} (API \emph{typed}), ogni attore ha uno stato privato, una \emph{mailbox} FIFO e processa un messaggio alla volta, fino al completamento: non servono quindi lock sullo stato interno.
-La comunicazione è asincrona: l'invio (\texttt{tell}) non blocca il mittente, e gli attori, molto più numerosi dei thread, sono eseguiti dal \emph{dispatcher} di Pekko su un piccolo pool di thread.
-La versione è organizzata come segue:
+\subsection{Strategia adottata}
+Nel modello ad attori, realizzato con \textbf{Apache Pekko}, ogni attore ha uno stato privato, una mailbox FIFO e processa un messaggio alla volta, fino al completamento: non servono quindi lock sullo stato interno.
+La comunicazione è asincrona: l'invio non blocca il mittente, e gli attori, molto più numerosi dei thread, sono eseguiti dal dispatcher di Pekko su un piccolo pool di thread.
+La versione è così organizzata:
 \begin{enumerate}
   \item \textbf{Un attore per ruolo}: ogni giocatore è un attore che vive finché resta in gara, ogni partita è gestita da un attore arbitro, e il coordinatore organizza i turni;
-  \item \textbf{Messaggi e dominio immutabili}: i messaggi sono \texttt{record} e la griglia è una struttura persistente, quindi può essere inclusa nei messaggi e condivisa senza copie e senza sincronizzazione;
-  \item \textbf{Sincronizzazione tra turni}: il coordinatore conosce il numero di partite attese e avvia il turno successivo solo dopo aver ricevuto altrettanti risultati;
-  \item \textbf{Strategia stato privato del giocatore}: la modalità strategica è estratta a ogni inizio partita, ripetizioni per pareggi comprese.
+  \item \textbf{Messaggi e dominio immutabili}: i messaggi sono \texttt{record} che implementano un'interfaccia comune \texttt{Message}, e la griglia è una struttura persistente, quindi può essere inclusa nei messaggi e condivisa senza copie e senza sincronizzazione;
+  \item \textbf{Sincronizzazione tra turni}: il coordinatore conosce il numero di partite attese e avvia il turno successivo solo dopo aver ricevuto i risultati;
+  \item \textbf{Strategia stato privato del giocatore}: la modalità strategica è estratta a ogni inizio partita, riestrazione compresa anche per i pareggi.
 \end{enumerate}
 
-\subsection{Architettura degli attori}
+\subsection{Struttura dell'architettura}
 La \cref{fig:torneo_attori_struttura} mostra gli attori di un turno con quattro giocatori e i messaggi che li collegano.
 
 \begin{figure}[H]
@@ -92,13 +48,13 @@ La \cref{fig:torneo_attori_struttura} mostra gli attori di un turno con quattro 
       \node[proc, fill=orange!30, draw=orange!70!black] (p\n) at (\x, -5.0) {player \n};
     \draw[msg, dashed] (coord.south west) -- node[ch, below right] {spawn} (r1.north east);
     \draw[msg, dashed] (coord.south east) -- node[ch, below left] {spawn} (r2.north west);
-    \draw[msg] (r1.north) -- node[ch, above left] {GameWon, GameTied} (coord.west);
-    \draw[msg] (r2.north) -- node[ch, above right] {GameWon, GameTied} (coord.east);
+    \draw[msg] (r1.north) -- node[ch, above left] {GameOver} (coord.west);
+    \draw[msg] (r2.north) -- node[ch, above right] {GameOver} (coord.east);
     \foreach \r/\p in {r1/p1, r1/p2, r2/p3, r2/p4} {
       \draw[msg] ([xshift=-3pt]\r.south) -- ([xshift=-3pt]\p.north);
       \draw[msg] ([xshift=3pt]\p.north) -- ([xshift=3pt]\r.south);
     }
-    \node[ch, anchor=east, align=right] at (-4.4, -3.6) {StartGame\\YourTurn\\Eliminated};
+    \node[ch, anchor=east, align=right] at (-4.4, -3.6) {StartGame\\Turn};
     \node[ch, anchor=west] at (-1.5, -3.6) {Move};
   \end{tikzpicture}
   \caption{Attori di un turno: le frecce tratteggiate sono le creazioni di attori figli, quelle continue i messaggi. Gli arbitri parlano solo con i propri due giocatori e con il coordinatore; i giocatori non comunicano mai tra loro.}
@@ -106,9 +62,9 @@ La \cref{fig:torneo_attori_struttura} mostra gli attori di un turno con quattro 
 \end{figure}
 
 Gli attori sono figli del coordinatore, che è l'attore radice dell'\texttt{ActorSystem}: crea gli $N$ giocatori all'avvio e, a ogni turno, un arbitro per ogni coppia di vincitori.
-Ciascun tipo di attore ha un proprio protocollo, una \texttt{sealed interface Command} di messaggi immutabili (\cref{tab:torneo_attori_protocollo}).
+I messaggi sono quattro \texttt{record} e stanno nel package \texttt{actors.api}, mentre gli attori sono in \texttt{actors.core} (\cref{tab:torneo_attori_protocollo}).
 Il dominio di gioco (\texttt{Board}, \texttt{Mark}, \texttt{Strategy} nel package \texttt{game.api}; \texttt{GameBoard}, \texttt{Strategies} in \texttt{game.core}) è indipendente da Pekko.
-Il giocatore è puramente \emph{reattivo}: a \texttt{StartGame} memorizza segno, arbitro e strategia; a ogni \texttt{YourTurn} calcola la mossa e risponde con \texttt{Move}; a \texttt{Eliminated} termina.
+Il giocatore è puramente reattivo: a \texttt{StartGame} memorizza segno, arbitro e strategia; a ogni \texttt{Turn} calcola la mossa e risponde con \texttt{Move}. Quando perde viene fermato dal coordinatore padre tarmmite \texttt{getContext().stop}.
 L'arbitro è l'unico a conoscere la griglia della partita, e il coordinatore l'unico a scrivere a terminale, per cui le righe dei risultati non si sovrappongono.
 
 \begin{table}[H]
@@ -119,25 +75,23 @@ L'arbitro è l'unico a conoscere la griglia della partita, e il coordinatore l'u
     \textbf{Messaggio} & \textbf{Da $\rightarrow$ a} & \textbf{Contenuto} \\
     \midrule
     \texttt{StartGame} & arbitro $\rightarrow$ giocatore & segno assegnato e riferimento all'arbitro \\
-    \texttt{YourTurn} & arbitro $\rightarrow$ giocatore & griglia corrente \\
+    \texttt{Turn} & arbitro $\rightarrow$ giocatore & griglia corrente \\
     \texttt{Move} & giocatore $\rightarrow$ arbitro & cella scelta e nome della strategia usata \\
-    \texttt{Eliminated} & arbitro $\rightarrow$ giocatore & nessuno: il giocatore termina \\
-    \texttt{GameWon} & arbitro $\rightarrow$ coordinatore & vincitore e sconfitto con le rispettive strategie, indice della partita (\texttt{matchIndex}) \\
-    \texttt{GameTied} & arbitro $\rightarrow$ coordinatore & i due giocatori con le rispettive strategie \\
+    \texttt{GameOver} & arbitro $\rightarrow$ coordinatore & indice della partita (\texttt{matchIndex}), vincitore e sconfitto con le rispettive strategie, numero di pareggi \\
     \bottomrule
   \end{tabular}
   \caption{Messaggi scambiati tra gli attori.}
   \label{tab:torneo_attori_protocollo}
 \end{table}
 
-\subsection{Svolgimento di una partita}
-L'arbitro avvia la partita inviando \texttt{StartGame} a entrambi i giocatori e \texttt{YourTurn} a X, poi alterna \texttt{YourTurn} e \texttt{Move} (\cref{fig:torneo_attori_partita}).
+\subsection{Comportamento}
+L'arbitro avvia la partita inviando \texttt{StartGame} a entrambi i giocatori e \texttt{Turn} a X, poi alterna \texttt{Turn} e \texttt{Move} (\cref{fig:torneo_attori_partita}).
 Un \texttt{Move} che non proviene dal giocatore di turno viene ignorato.
 Dopo ogni mossa valida l'arbitro valuta l'esito:
 \begin{itemize}
-  \item \textbf{partita in corso}: inverte il turno e invia \texttt{YourTurn} all'avversario;
-  \item \textbf{pareggio}: invia \texttt{GameTied} al coordinatore, scambia i segni dei due giocatori e riavvia la partita; poiché ogni \texttt{StartGame} fa riestrarre la strategia, la ripetizione della partita è giocata con modalità nuove;
-  \item \textbf{vittoria}: invia \texttt{Eliminated} allo sconfitto e \texttt{GameWon} al coordinatore, poi termina.
+  \item \textbf{partita in corso}: inverte il turno e invia \texttt{Turn} all'avversario;
+  \item \textbf{pareggio}: incrementa il contatore dei pareggi, scambia i segni dei due giocatori e riavvia la partita; poiché ogni \texttt{StartGame} fa riestrarre la strategia, la ripetizione della partita è giocata con modalità nuove;
+  \item \textbf{vittoria}: invia \texttt{GameOver} al coordinatore, con il numero di pareggi accumulati, poi termina.
 \end{itemize}
 
 \begin{figure}[H]
@@ -158,109 +112,68 @@ Dopo ogni mossa valida l'arbitro valuta l'esito:
     % creation of the referee
     \draw[msg, dashed] (0, -0.9) -- node[lab] {spawn} (4, -0.9);
     % tie loop frame
-    \draw[rounded corners=2pt] (2.0, -1.3) rectangle (13.3, -8.7);
+    \draw[rounded corners=2pt] (2.0, -1.3) rectangle (13.3, -8.4);
     \node[note] at (2.0, -1.3) {repeat on tie, swapping X and O};
     % new game
     \draw[msg] (4, -2.4) -- node[lab] {StartGame} (8, -2.4);
     \draw[msg] (4, -3.1) -- node[lab, pos=0.75] {StartGame} (12, -3.1);
-    \draw[msg] (4, -3.8) -- node[lab] {YourTurn (board)} (8, -3.8);
+    \draw[msg] (4, -3.8) -- node[lab] {Turn (board)} (8, -3.8);
     % moves
     \draw[msg] (8, -4.5) -- node[lab] {Move} (4, -4.5);
-    \draw[msg] (4, -5.2) -- node[lab, pos=0.75] {YourTurn (board)} (12, -5.2);
+    \draw[msg] (4, -5.2) -- node[lab, pos=0.75] {Turn (board)} (12, -5.2);
     \draw[msg] (12, -5.9) -- node[lab, pos=0.25] {Move} (4, -5.9);
     \node[font=\large, fill=white] at (4, -6.6) {$\vdots$};
     \node[font=\small\itshape, anchor=west] at (4.3, -6.6) {moves alternate until the game is over};
     \draw[msg] (8, -7.3) -- node[lab] {Move} (4, -7.3);
     % tie
-    \node[font=\small\itshape, fill=white, anchor=west] at (4.2, -7.75) {if the board is full};
-    \draw[msg] (4, -8.35) -- node[lab] {GameTied} (0, -8.35);
+    \node[font=\small\itshape, fill=white, anchor=west] at (4.2, -7.75) {if the board is full: count the tie};
     % winner
-    \node[font=\small\itshape, fill=white, anchor=west] at (4.2, -9.05) {if there is a winner};
-    \draw[msg] (4, -9.6) -- node[lab, pos=0.75] {Eliminated} (12, -9.6);
-    \draw[msg] (4, -10.2) -- node[lab] {GameWon} (0, -10.2);
+    \node[font=\small\itshape, fill=white, anchor=west] at (4.2, -9.0) {if there is a winner};
+    \draw[msg] (4, -9.6) -- node[lab] {GameOver} (0, -9.6);
+    \draw[msg, dashed] (0, -10.3) -- node[lab, pos=0.75] {stop} (12, -10.3);
     % stopped actors
-    \draw[very thick] (3.85, -10.45) -- (4.15, -10.75);
-    \draw[very thick] (3.85, -10.75) -- (4.15, -10.45);
-    \draw[very thick] (11.85, -9.85) -- (12.15, -10.15);
-    \draw[very thick] (11.85, -10.15) -- (12.15, -9.85);
+    \draw[very thick] (3.85, -9.8) -- (4.15, -10.1);
+    \draw[very thick] (3.85, -10.1) -- (4.15, -9.8);
+    \draw[very thick] (11.85, -10.5) -- (12.15, -10.8);
+    \draw[very thick] (11.85, -10.8) -- (12.15, -10.5);
   \end{tikzpicture}}
-  \caption{Messaggi scambiati in una partita; l'\texttt{Eliminated} va allo sconfitto, qui O. Le croci indicano l'arresto dell'arbitro e del giocatore eliminato. Tutti i messaggi sono asincroni.}
+  \caption{Messaggi scambiati in una partita; lo sconfitto viene fermato dal coordinatore. Le croci indicano l'arresto dell'arbitro e del giocatore eliminato. Tutti i messaggi sono asincroni.}
   \label{fig:torneo_attori_partita}
 \end{figure}
 
-Il coordinatore riceve i risultati nell'ordine in cui le partite finiscono, ma li salva in una mappa ordinata per \texttt{matchIndex}.
-Quando ne ha ricevuti tanti quante le partite del turno, i vincitori, \emph{ordinati per indice}, formano la lista dei partecipanti del turno successivo (\cref{fig:torneo_attori_tabellone}):
+Il coordinatore riceve i \texttt{GameOver} nell'ordine in cui le partite finiscono, ma li salva in una mappa ordinata per \texttt{matchIndex} e ferma subito lo sconfitto.
+Quando ne ha ricevuti tanti quante le partite del turno, mostra i risultati nell'ordine del tabellone e i vincitori, formano la lista dei partecipanti del turno successivo:
 il vincitore della partita $m_0$ incontra sempre quello di $m_1$, quello di $m_2$ quello di $m_3$, e così via.
 Il non determinismo riguarda solo durata ed esito delle partite, non la struttura del tabellone.
 Quando resta un solo vincitore il coordinatore proclama il campione e termina l'\texttt{ActorSystem}.
 
-\begin{figure}[H]
-  \centering
-  \begin{tikzpicture}[
-      pl/.style={draw, rounded corners=2pt, fill=orange!30, draw=orange!70!black,
-        minimum width=1.6cm, minimum height=0.55cm, font=\scriptsize\ttfamily},
-      gm/.style={draw=blue!60!black, circle, fill=blue!20, minimum size=0.9cm, font=\scriptsize},
-      win/.style={draw=green!50!black, rounded corners=2pt, fill=green!20, minimum height=0.7cm, font=\small},
-      hd/.style={font=\small\itshape}]
-    \foreach \i in {0,...,7} { \node[pl] (P\i) at (0,{7-\i}) {player-\i}; }
-    \node[gm] (M10) at (3.2,6.5) {$m_0$};
-    \node[gm] (M11) at (3.2,4.5) {$m_1$};
-    \node[gm] (M12) at (3.2,2.5) {$m_2$};
-    \node[gm] (M13) at (3.2,0.5) {$m_3$};
-    \node[gm] (M20) at (6.4,5.5) {$m_0$};
-    \node[gm] (M21) at (6.4,1.5) {$m_1$};
-    \node[gm] (M30) at (9.6,3.5) {$m_0$};
-    \node[win] (W) at (12.2,3.5) {winner};
-    \draw[thick] (P0.east) -| (M10.west); \draw[thick] (P1.east) -| (M10.west);
-    \draw[thick] (P2.east) -| (M11.west); \draw[thick] (P3.east) -| (M11.west);
-    \draw[thick] (P4.east) -| (M12.west); \draw[thick] (P5.east) -| (M12.west);
-    \draw[thick] (P6.east) -| (M13.west); \draw[thick] (P7.east) -| (M13.west);
-    \draw[thick] (M10.east) -| (M20.west); \draw[thick] (M11.east) -| (M20.west);
-    \draw[thick] (M12.east) -| (M21.west); \draw[thick] (M13.east) -| (M21.west);
-    \draw[thick] (M20.east) -| (M30.west); \draw[thick] (M21.east) -| (M30.west);
-    \draw[thick, -{Stealth}] (M30.east) -- (W.west);
-    \node[hd] at (0,8.0) {players};
-    \node[hd] at (3.2,8.0) {round 1};
-    \node[hd] at (6.4,8.0) {round 2};
-    \node[hd] at (9.6,8.0) {round 3};
-  \end{tikzpicture}
-  \caption{Tabellone con $m = 3$. Ogni cerchio è un arbitro; l'indice $m_i$ è la chiave con cui il coordinatore registra il vincitore.}
-  \label{fig:torneo_attori_tabellone}
-\end{figure}
-
 Alcune considerazioni sulla concorrenza:
 \begin{itemize}
-  \item \textbf{Assenza di deadlock}: nessun attore si blocca in attesa di una risposta, perché l'invio non è bloccante e ogni attore agisce solo reagendo a un messaggio; non esistono quindi attese circolari.
-  \item \textbf{Ordine dei messaggi}: Pekko garantisce l'ordine tra una stessa coppia mittente-destinatario, quindi \texttt{StartGame} precede sempre il primo \texttt{YourTurn} dello stesso arbitro, e il giocatore conosce segno e strategia prima di muovere.
+  \item \textbf{Assenza di deadlock}: nessun attore si blocca in attesa di una risposta, perché l'invio non è bloccante e ogni attore agisce solo reagendo a un messaggio; non esistono quindi attese circolari che potrebbero causare deadlock.
+  \item \textbf{Ordine dei messaggi}: Pekko garantisce l'ordine tra una stessa coppia mittente-destinatario, quindi \texttt{StartGame} precede sempre il primo \texttt{Turn} dello stesso arbitro, e il giocatore conosce segno e strategia prima di muovere.
+  \item \textbf{Tipo di messaggio comune}: tutti gli attori condividono il tipo \texttt{Message}, quindi il fatto che un attore gestisca solo i messaggi del proprio protocollo è garantito dal codice tarmite \texttt{onMessage}.
   \item \textbf{Pareggi e terminazione}: due giocatori \texttt{smart} pareggiano, la strategia viene riestratta a ogni ripetizione, quindi la probabilità che una sfida non si concluda dopo $k$ tentativi tende a zero; il torneo termina con probabilità 1, senza un limite deterministico sul numero di partite.
-  \item \textbf{Calcolo bloccante}: la modalità \emph{smart} usa l'algoritmo \emph{minimax} dentro il gestore di \texttt{YourTurn}, e occupa un thread del dispatcher per tutta la durata del calcolo. Per limitarne il costo, sulla griglia vuota (dove tutte le mosse valgono 0 con gioco ottimo) la prima mossa è scelta a caso; a parità di punteggio la scelta tra le mosse migliori è casuale. Dalla seconda mossa lo spazio da esplorare è di poche decine di migliaia di posizioni, trascurabile per i valori di $m$ usati.
 \end{itemize}
 
 \subsection{Output di esempio}
-Il programma riceve il numero di turni $m$ (3 di default, valore ammesso da 1 a 10), crea $2^m$ giocatori e stampa i risultati man mano che le partite terminano, preceduti dall'intestazione del turno.
+Il programma riceve il numero di turni $m$ (3 di default, valore ammesso da 1 a 10), crea $2^m$ giocatori e stampa i risultati alla fine di ogni turno, nell'ordine delle partite, con il numero di pareggi che hanno preceduto la vittoria.
 Ad esempio, con otto giocatori produce:
-\begin{lstlisting}[style=terminal, basicstyle=\ttfamily\fontsize{7.5}{9.2}\selectfont]
+\begin{lstlisting}
 $ ./gradlew :actors:run --args=3
-@@Starting tournament with 8 players (3 rounds)
-@@--- Round 1 of 3 ---
-@@  [Round 1] player-7 (smart) defeated player-6 (random)
-@@  [Round 1] player-5 (smart) defeated player-4 (random)
-@@  [Round 1] player-1 (smart) defeated player-0 (random)
-@@  [Round 1] TIE between player-2 [smart] and player-3 [smart] - replaying...
-@@  [Round 1] TIE between player-3 [random] and player-2 [smart] - replaying...
-@@  [Round 1] TIE between player-2 [smart] and player-3 [smart] - replaying...
-@@  [Round 1] player-3 (smart) defeated player-2 (random)
-@@--- Round 2 of 3 ---
-@@  [Round 2] player-5 (smart) defeated player-7 (random)
-@@  [Round 2] TIE between player-1 [smart] and player-3 [smart] - replaying...
-@@  [Round 2] player-3 (smart) defeated player-1 (random)
-@@--- Round 3 of 3 ---
-@@  [Round 3] player-3 (random) defeated player-5 (random)
-@@=== Tournament Winner: player-3 ===
+Round 1
+  P1 (smart) beats P2 (random) after 0 ties
+  P4 (random) beats P3 (random) after 0 ties
+  P5 (smart) beats P6 (random) after 0 ties
+  P7 (smart) beats P8 (random) after 1 ties
+Round 2
+  P1 (random) beats P4 (random) after 1 ties
+  P5 (smart) beats P7 (random) after 0 ties
+Round 3
+  P1 (smart) beats P5 (random) after 0 ties
+Winner: P1
 \end{lstlisting}
-Si noti che le partite del primo turno terminano in ordine sparso (7, 5, 1, 3), ma gli accoppiamenti successivi sono quelli del tabellone: 1 contro 3 e 5 contro 7 in semifinale.
-Dai pareggi si vede inoltre lo scambio dei segni (nel secondo pareggio player-3 gioca come X) e la strategia riestratta a ogni ripetizione.
-
+Gli accoppiamenti seguono il tabellone: al secondo turno P1 incontra P4 (vincitori di $m_0$ e $m_1$) e P5 incontra P7, indipendentemente dall'ordine in cui le partite sono terminate.
+Si noti inoltre che la strategia di un giocatore cambia da una partita all'altra (P1 è \texttt{smart} al primo turno e \texttt{random} al secondo).
 % ======================================================
 %
 % 5.3 - SCAMBIO SINCRONO DI MESSAGGI

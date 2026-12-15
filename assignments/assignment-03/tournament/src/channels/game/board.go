@@ -1,3 +1,5 @@
+// Author: Alessandro Rebosio
+
 // Package game holds the rules of tic-tac-toe, without any concurrency.
 package game
 

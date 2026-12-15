@@ -1,3 +1,5 @@
+// Author: Alessandro Rebosio
+
 // Command channels runs a tic-tac-toe tournament based on synchronous
 // message passing.
 //

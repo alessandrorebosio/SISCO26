@@ -1,3 +1,5 @@
+// Author: Alessandro Rebosio
+
 package game
 
 // Mark is the content of a cell of the board: either empty, or the mark of

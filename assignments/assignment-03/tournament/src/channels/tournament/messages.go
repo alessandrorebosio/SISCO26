@@ -1,3 +1,5 @@
+// Author: Alessandro Rebosio
+
 package tournament
 
 import "channels/game"

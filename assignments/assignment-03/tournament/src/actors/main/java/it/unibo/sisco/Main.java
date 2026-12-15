@@ -2,7 +2,7 @@ package it.unibo.sisco;
 
 import org.apache.pekko.actor.typed.ActorSystem;
 
-import it.unibo.sisco.actors.TournamentActor;
+import it.unibo.sisco.actors.core.TournamentActor;
 
 /**
  * Entry point for the actor-based Tic-Tac-Toe tournament using Apache Pekko.

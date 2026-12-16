@@ -1,0 +1,61 @@
+\chapter{Analisi del problema}
+
+% ======================================================
+%
+% 1.1 - PDF INVENTORY
+%
+% ======================================================
+\section{Inventario dei file PDF}
+\label{sec:pdf}
+
+\subsection{Descrizione}
+\label{sec:pdf_descrizione}
+Si vuole realizzare una libreria con un metodo \textbf{asincrono} \texttt{getPdfInventory} che riceve una directory $D$ e restituisce l'\emph{inventario} dei file PDF contenuti in $D$ e nelle sue sottodirectory, a qualsiasi livello: per ogni file il \textbf{nome}, la \textbf{posizione} e il \textbf{numero di pagine}, letto con \emph{Apache PDFBox}.
+Chi chiama il metodo non resta bloccato, ma riceve l'inventario più tardi, quando è pronto.
+
+\subsection{Aspetti rilevanti per la concorrenza}
+\label{sec:pdf_concorrenza}
+Il lavoro è quasi tutto \emph{I/O}, soprattutto l'apertura dei PDF, che conviene sovrapporre.
+Sottodirectory e file sono indipendenti e si possono elaborare in parallelo, ma una directory si visita solo dopo averla trovata, e la dimensione dell'albero non è nota: il lavoro non si divide a priori ma emerge durante la visita.
+Ne derivano tre problemi:
+\begin{enumerate}
+  \item \textbf{risorse}: i file aperti insieme vanno limitati, per non esaurire descrittori e memoria;
+  \item \textbf{stato condiviso}: i risultati arrivano in ordine imprevedibile, e una struttura comune va protetta (\emph{race condition}) oppure evitata componendo i risultati di ogni attività; un PDF illeggibile non deve far fallire tutto;
+  \item \textbf{completamento}: l'inventario è pronto solo quando tutte le attività, in numero non noto all'inizio, sono terminate.
+\end{enumerate}
+Nell'estensione interattiva il risultato diventa un \emph{flusso} di aggiornamenti, da consegnare alla GUI senza bloccarla e da fermare se il processo viene interrotto.
+
+\subsection{Requisiti}
+\label{sec:pdf_requisiti}
+Sono richieste due versioni, con \textbf{event-loop} e con \textbf{Virtual Threads}, ciascuna con un programma principale d'esempio e seguendo solo la disciplina del proprio approccio, senza generalizzare o riusare codice quando questo ne peggiorerebbe il progetto.
+Un'estensione interattiva, \textbf{reattiva} (RxJava), fornisce gli aggiornamenti dell'inventario man mano che cresce, con una GUI minima che, in modo opzionale, permetta di \textbf{interrompere} il processo.
+
+% ======================================================
+%
+% 1.2 - TIC-TAC-TOE TOURNAMENT
+%
+% ======================================================
+\section{Torneo di Tris}
+\label{sec:torneo}
+
+\subsection{Descrizione}
+\label{sec:torneo_analisi}
+Si vuole realizzare un torneo di \emph{Tic-Tac-Toe} a eliminazione diretta tra $N = 2^m$ giocatori automatici, organizzato in $m$ turni.
+A ogni turno i giocatori ancora in gara si sfidano a coppie, e solo i vincitori passano al turno successivo: si disputano così $2^{m-1}$ partite al primo turno, $2^{m-2}$ al secondo e così via, fino alla finale.
+All'inizio di ogni partita ciascun giocatore sceglie a caso se giocare in modalità \emph{random}, con mosse casuali, o \emph{smart}, con la mossa migliore per lo stato della griglia.
+
+\subsection{Aspetti rilevanti per la concorrenza}
+\label{sec:torneo_concorrenza}
+Le partite di uno stesso turno sono indipendenti e si possono giocare in parallelo, perché ogni giocatore ne disputa una sola e ogni griglia riguarda solo i due sfidanti; all'interno di una partita, invece, il gioco è sequenziale, perché i giocatori si alternano.
+Ne derivano tre problemi:
+\begin{enumerate}
+  \item \textbf{coordinamento}: va rispettato il turno di gioco, e ogni mossa va calcolata sulla griglia aggiornata;
+  \item \textbf{sincronizzazione}: un turno inizia solo quando tutte le partite del precedente hanno un vincitore, e queste terminano in ordine imprevedibile;
+  \item \textbf{terminazione}: un pareggio fa ripetere la partita, quindi la sua durata non è nota; due giocatori \emph{smart} pareggiano sempre, ma poiché la modalità viene estratta a ogni ripetizione un vincitore emerge con probabilità 1.
+\end{enumerate}
+Infine, le attività dei giocatori eliminati, delle partite concluse e dell'intero torneo vanno terminate.
+
+\subsection{Requisiti}
+\label{sec:torneo_requisiti}
+Sono richieste due versioni del torneo, con \textbf{attori} (Apache Pekko) e con \textbf{scambio sincrono di messaggi} (Go).
+In entrambe le partite di uno stesso turno si svolgono in modo concorrente, le partite in parità vengono ripetute e i risultati di ogni turno sono mostrati, su terminale o GUI, fino alla proclamazione del vincitore.

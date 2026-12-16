@@ -1,0 +1,15 @@
+# Ignore LaTeX file
+*.toc
+*.synctex.gz
+*.synctex.blg
+*.log
+*.out
+*.aux
+*.blg
+*.fdb_latexmk
+*.fls
+*.bbl
+*.pdf
+
+# Include resource files
+!/resources/**

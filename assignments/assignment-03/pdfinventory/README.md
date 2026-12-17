@@ -22,6 +22,7 @@ libraries it uses in its own `build.gradle.kts`.
 | [Guava](https://github.com/google/guava) | 33.8.0-jre | Argument checks (`Preconditions`) | all |
 | [Vert.x core](https://vertx.io/) | 5.2.3 | Asynchronous programming based on event loops | `eventloop` |
 | [RxJava](https://github.com/ReactiveX/RxJava) | 3.1.12 | Reactive programming | `reactive` |
+| [FlatLaf](https://www.formdev.com/flatlaf/) | 3.7 | Look and feel of the GUI | `reactive` |
 
 Virtual threads need no library: they are part of Java 21.
 

@@ -20,6 +20,8 @@ import it.unibo.sisco.game.core.GameBoard;
  * Referee actor managing a single match between two {@link PlayerActor} instances.
  * If a game ends in a tie, the board is reset, the players swap marks, and the game is replayed;
  * the tournament is notified only once, when there is a winner.
+ *
+ * @author Matteo Monari
  */
 public final class GameActor extends AbstractBehavior<Message> {
 

@@ -21,6 +21,8 @@ import it.unibo.sisco.game.core.Strategies;
  * Actor representing a bot player in the Tic-Tac-Toe tournament.
  * At the start of each game, it randomly chooses between the random and smart strategies.
  * Its lifecycle is managed by the {@link TournamentActor}, which stops it when it is eliminated.
+ *
+ * @author Matteo Monari
  */
 public final class PlayerActor extends AbstractBehavior<Message> {
 

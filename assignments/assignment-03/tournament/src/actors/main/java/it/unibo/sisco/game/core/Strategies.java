@@ -17,7 +17,7 @@ import it.unibo.sisco.game.api.Strategy;
 /**
  * A collection of predefined strategies for the Tic-Tac-Toe game.
  *
- * @author Alessandro Rebosio
+ * @author Matteo Monari
  */
 public final class Strategies {
 

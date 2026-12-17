@@ -21,6 +21,8 @@ import it.unibo.sisco.actors.api.Message;
  * Root coordinator actor managing the knockout Tic-Tac-Toe tournament across {@code m} rounds
  * for {@code N = 2^m} bot players. The results of a round are shown, in match order,
  * when all its matches are over.
+ *
+ * @author Matteo Monari
  */
 @SuppressWarnings("PMD.SystemPrintln")
 public final class TournamentActor extends AbstractBehavior<Message> {

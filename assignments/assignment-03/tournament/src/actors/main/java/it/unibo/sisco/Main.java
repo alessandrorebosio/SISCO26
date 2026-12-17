@@ -6,6 +6,8 @@ import it.unibo.sisco.actors.core.TournamentActor;
 
 /**
  * Entry point for the actor-based Tic-Tac-Toe tournament using Apache Pekko.
+ *
+ * @author Matteo Monari
  */
 @SuppressWarnings("PMD.SystemPrintln")
 public final class Main {

@@ -14,7 +14,7 @@ import it.unibo.sisco.game.api.Mark;
  * A square {@link Board} of any side, kept in an unmodifiable list of cells:
  * every move builds a new list.
  *
- * @author Alessandro Rebosio
+ * @author Matteo Monari
  */
 public final class GameBoard implements Board {
 

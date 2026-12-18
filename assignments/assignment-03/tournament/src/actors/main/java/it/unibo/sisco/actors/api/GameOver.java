@@ -5,6 +5,7 @@ import org.apache.pekko.actor.typed.ActorRef;
 /**
  * Result of a match, sent by the referee to the tournament once there is a winner.
  *
+ * @author Matteo Monari
  * @param matchIndex     the index of the match within the round
  * @param winner         the winning player
  * @param winnerStrategy the name of the strategy used by the winner

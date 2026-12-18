@@ -1,4 +1,4 @@
-\chapter{Versione asincrona basata su event-loop}
+\chapter{Inventario PDF: programmazione asincrona con event-loop}
 \label{chap:eventloop}
 
 % ======================================================
@@ -38,7 +38,7 @@ La libreria separa il contratto pubblico dall'implementazione legata a Vert.x (\
 \section{Comportamento}
 La chiamata a \texttt{getPdfInventory} avvia la visita dell'albero con \texttt{fs.readDir} e \texttt{fs.props}; i collegamenti simbolici non vengono seguiti.
 Ogni sottocartella avvia una nuova catena di \texttt{Future}, mentre ogni PDF viene affidato ai worker con \texttt{executeBlocking} (\cref{fig:eventloop_comportamento}).
-\texttt{executeBlocking} è usato in modalità non ordinata, altrimenti Vert.x eseguirebbe le letture una alla volta.
+Quest'ultimo è usato in modalità non ordinata, altrimenti Vert.x eseguirebbe le letture una alla volta.
 
 \begin{figure}[H]
   \centering

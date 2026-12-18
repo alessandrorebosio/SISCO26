@@ -1,4 +1,4 @@
-\chapter{Versione con Virtual Threads}
+\chapter{Inventario PDF: virtual threads}
 \label{chap:virtual}
 
 % ======================================================
@@ -8,12 +8,14 @@
 % ======================================================
 \section{Strategia adottata}
 \label{sec:virtual_strategia}
-I virtual thread sono thread leggeri gestiti dalla JVM: quando uno di essi si blocca, di norma il thread di sistema che lo esegue (\emph{carrier}) passa a un altro. In Java 21 fa eccezione la maggior parte delle operazioni sui file, che tengono occupato il carrier: in quel caso la JVM può aggiungerne temporaneamente altri (JEP 444).
-Un thread in attesa non spreca quindi risorse, ed è possibile avviarne uno per ogni file, mantenendo il codice sincrono e bloccante. La versione è organizzata come segue:
+I virtual thread sono thread leggeri gestiti dalla JVM: quando uno di essi si blocca, di norma il thread di sistema che lo esegue (\emph{carrier}) passa a eseguirne un altro.
+In Java 21 fa eccezione la maggior parte delle operazioni sui file, che tengono occupato il carrier: in quel caso la JVM può aggiungerne temporaneamente altri.
+Quando l'attesa libera il carrier (come nella rete) un thread bloccante non spreca risorse; per i file in Java 21 il vantaggio è minore, ma avviare un thread per file resta economico.
+La versione è organizzata come segue:
 \begin{enumerate}
   \item \textbf{Chiamata asincrona}: la visita dell'albero viene eseguita in un virtual thread separato, e \texttt{getPdfInventory} restituisce subito un \texttt{CompletableFuture} al chiamante;
   \item \textbf{Un thread per file}: per ogni PDF trovato viene avviato un virtual thread, che ne conta le pagine con PDFBox;
-  \item \textbf{Limite di file aperti}: un semaforo limita il numero di letture contemporanee, poiché a essere costosi non sono i thread ma i file aperti, che occupano descrittori e memoria.
+  \item \textbf{Limite di file aperti}: un semaforo limita il numero di letture contemporanee, poiché a essere costosi non sono i thread ma i file aperti, che occupano risorse di sistema; limita anche quanti carrier restano occupati dal disco.
 \end{enumerate}
 
 % ======================================================
@@ -26,7 +28,7 @@ La libreria separa il contratto pubblico dall'implementazione (\cref{fig:virtual
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.9\textwidth]{pdf/VirtualThread_UML}
+  \includegraphics[width=0.88\textwidth]{pdf/VirtualThread_UML}
   \caption{Struttura della libreria nella versione con virtual thread.}
   \label{fig:virtual_struttura}
 \end{figure}

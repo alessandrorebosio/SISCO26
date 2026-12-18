@@ -1,4 +1,4 @@
-\chapter{Versione con programmazione reattiva}
+\chapter{Inventario PDF: programmazione reattiva}
 
 % ======================================================
 %
@@ -13,12 +13,11 @@ Per separare la logica di ricerca dall'interfaccia grafica è stato adottato il 
 
 La vista espone due flussi \texttt{Observable} distinti, su cui vengono pubblicati gli eventi di start (con la cartella da analizzare) e di stop generati dall'utente tramite l'interfaccia.
 Il controller si sottoscrive al solo flusso di start, e compone lo stop all'interno della pipeline di ogni ricerca.
-
 La struttura complessiva delle classi è riportata in \cref{fig:reactive_uml}.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.94\textwidth]{pdf/Reactive_UML}
+  \includegraphics[width=0.89\textwidth]{pdf/Reactive_UML}
   \caption{Diagramma delle classi semplificato della versione reattiva.}
   \label{fig:reactive_uml}
 \end{figure}
@@ -33,7 +32,7 @@ La struttura complessiva delle classi è riportata in \cref{fig:reactive_uml}.
 \section{Struttura della libreria}
 La libreria è concentrata nella classe \texttt{MyPdfInventoryLibrary}, che espone il solo metodo \texttt{getPdfInventory(directory)}.
 Il metodo restituisce un \texttt{Flowable} di \texttt{PdfInfo}, il record che contiene percorso e numero di pagine di un PDF.
-Il flusso è di tipo \emph{cold}: la ricerca parte solo quando qualcuno vi si sottoscrive, e riparte da capo a ogni sottoscrizione.
+Il flusso è di tipo \emph{cold}: la ricerca parte solo quando qualcuno vi si sottoscrive, e parte da capo per ogni sottoscrizione.
 
 Il metodo costruisce una pipeline composta da tre fasi:
 \begin{itemize}
@@ -104,12 +103,12 @@ Questo operatore garantisce inoltre che sia attiva una sola ricerca alla volta: 
 Ogni ricerca richiede alla libreria il \texttt{Flowable<PdfInfo>} descritto in precedenza, su cui vengono applicati:
 \begin{itemize}
     \item \texttt{buffer}: raggruppa i \texttt{PdfInfo} in pacchetti da 50 oggetti (o meno nel caso scada il timeout di 200 millisecondi) per non intasare di aggiornamenti la vista;
-    \item \texttt{filter}: filtra i pacchetti vuoti, ottenuti nel caso in cui scade il timeout senza aver trovato alcun PDF;
+    \item \texttt{filter}: filtra i pacchetti vuoti, ottenuti nel caso in cui il timeout scada senza aver trovato alcun PDF;
     \item \texttt{doOnComplete}, \texttt{doOnError}: aggiornano la vista al completamento della ricerca e in caso di errore;
     \item \texttt{onErrorComplete}: converte l'errore in un completamento, così che il fallimento di una ricerca non termini la catena principale e le richieste di start successive possano essere gestite;
     \item \texttt{takeUntil}: interrompe la ricerca alla ricezione di un evento di stop (vedi \cref{sec:stop_reactive});
     \item \texttt{doOnNext}, \texttt{doOnSubscribe}: aggiornano la vista a ogni pacchetto prodotto e all'avvio della ricerca;
-    \item \texttt{ignoreElements}: trasforma il \texttt{Flowable} in un \texttt{Completable}, poiché i pacchetti sono già stati notificati alla vista da \texttt{doOnNext} e al controller interessa solo il termine della ricerca.
+    \item \texttt{ignoreElements}: trasforma il \texttt{Flowable} in un \texttt{Completable}, poiché i pacchetti sono già stati notificati alla vista da \texttt{doOnNext} e al controller interessa solo sottoscriversi alla pipeline.
 \end{itemize}
 Il raggruppamento dei risultati in pacchetti è illustrato in \cref{fig:reactive_updates}.
 
@@ -202,3 +201,37 @@ Tutti gli aggiornamenti dei componenti grafici (tabella, contatore, pulsanti, me
   \caption{Screenshot dell'interfaccia al termine della ricerca.}
   \label{fig:reactive_gui}
 \end{figure}
+
+% ======================================================
+% 4.5.1 - VERIFICATION
+% ======================================================
+\subsection{Verifica con Java Flight Recorder}
+Per verificare che le letture dei PDF avvengano sui thread dello scheduler I/O e mai sul thread grafico, il programma è stato eseguito con \emph{Java Flight Recorder} (JFR), lo strumento di profilazione integrato nella JVM.
+
+JFR salva gli eventi della JVM nel file \texttt{rec.jfr}; l'evento \texttt{jdk.FileRead} è generato a ogni lettura da file e riporta il thread che l'ha eseguita, ma di default registra solo le letture più lunghe di 20 ms, quindi la soglia va portata a zero.
+Dopo aver avviato e atteso il termine della ricerca dall'interfaccia, \texttt{jfr print} elenca le letture registrate; filtrando i percorsi che terminano con \texttt{.pdf} e contando quelli distinti si ottiene il numero di PDF letti:
+\begin{lstlisting}[style=terminal, basicstyle=\ttfamily\fontsize{8.6}{10.5}\selectfont]
+$ java -XX:StartFlightRecording:jdk.FileRead#threshold=0ms,filename=rec.jfr\
+       -jar build/libs/reactive-1.0.0.jar
+$ jfr print --events jdk.FileRead rec.jfr | grep -i 'path = .*\.pdf"' | sort -u | wc -l
+@@10
+\end{lstlisting}
+
+Le letture, raggruppate per thread, sono riportate in \cref{tab:reactive_jfr}.
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    \textbf{Thread} & \textbf{Letture di PDF} & \textbf{Altre letture} \\
+    \midrule
+    \texttt{RxCachedThreadScheduler} (11 thread) & 1272 & 344 \\
+    \texttt{AWT-EventQueue-0} & 0 & 620 \\
+    \texttt{main} & 0 & 1006 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Letture da file registrate da JFR, per thread. Le altre letture riguardano solo classi, font e file di configurazione.}
+  \label{tab:reactive_jfr}
+\end{table}
+
+Sulla directory analizzata JFR ha registrato la lettura di 10 PDF distinti, ciascuno letto da un thread diverso dello scheduler I/O: il thread grafico non ne ha letto nessuno.

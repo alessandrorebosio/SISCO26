@@ -1,4 +1,4 @@
-\chapter{Versione del torneo con attori}
+\chapter{Torneo Tris: message passing asincrono}
 \label{chap:actors}
 
 % ======================================================
@@ -10,7 +10,7 @@
 \label{sec:actors_strategia}
 Nel \emph{modello ad attori}, realizzato con \textbf{Apache Pekko}, ogni attore ha uno stato privato e una \emph{mailbox} FIFO, e processa un messaggio alla volta: non servono quindi lock sullo stato interno. L'invio è asincrono e non blocca il mittente, e gli attori sono eseguiti dal \emph{dispatcher} di Pekko su un piccolo pool di thread. La versione è organizzata come segue:
 \begin{enumerate}
-  \item \textbf{Un attore per ruolo}: ogni giocatore è un attore che vive finché resta in gara, ogni partita è gestita da un attore arbitro, e il coordinatore organizza i turni;
+  \item \textbf{Un attore per ruolo}: ogni giocatore è un attore che vive finché resta in gara, ogni partita è gestita da un attore arbitro, e il coordinatore del torneo organizza i turni;
   \item \textbf{Messaggi immutabili}: i messaggi sono \texttt{record} che implementano l'interfaccia comune \texttt{Message}, e la griglia è una struttura persistente, quindi viene inclusa nei messaggi e condivisa senza copie;
   \item \textbf{Sincronizzazione tra turni}: il coordinatore riceve esattamente un risultato per partita, e solo allora avvia il turno successivo.
 \end{enumerate}
@@ -25,7 +25,7 @@ La \cref{fig:torneo_attori_struttura} mostra gli attori di un turno con quattro 
 
 \begin{figure}[H]
   \centering
-  \scalebox{0.85}{%
+  \scalebox{0.9}{%
     \begin{tikzpicture}[
         proc/.style={draw, rounded corners=2pt, minimum height=0.8cm, minimum width=2.4cm, font=\small},
         coordproc/.style={proc, fill=green!20, draw=green!50!black},
@@ -90,7 +90,7 @@ In caso di pareggio incrementa il contatore dei pareggi e ripete la partita scam
 
 \begin{figure}[H]
   \centering
-  \scalebox{0.85}{%
+  \scalebox{0.95}{%
     \begin{tikzpicture}[
         head/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.7cm, minimum width=2.4cm, font=\small},
         life/.style={dashed, gray},

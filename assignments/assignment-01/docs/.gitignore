@@ -1,6 +1,6 @@
 # Ingore LaTeX file
 *.toc
-*.synctex.gz
+*.synctex*
 *.synctex.blg
 *.log
 *.out

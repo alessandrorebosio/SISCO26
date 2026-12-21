@@ -19,9 +19,14 @@ assignments/
 │   ├── lift_system.lts      # FSP model for the lift system
 │   ├── lift_petri_net.xml   # Petri net model for the lift system
 │   └── docs/                # Assignment report sources
-└── assignment-02/
+├── assignment-02/
+│   ├── README.md            # Assignment description and requirements
+│   ├── nbody/               # N-body simulation (Gradle, Java 21, MVC)
+│   └── docs/                # Assignment report sources
+└── assignment-03/
     ├── README.md            # Assignment description and requirements
-    ├── nbody/               # N-body simulation (Gradle, Java 21, MVC)
+    ├── pdfinventory/        # PDF inventory: event loops, virtual threads, reactive
+    ├── tournament/          # Tic-tac-toe tournament: actors (Java), channels (Go)
     └── docs/                # Assignment report sources
 ```
 
@@ -63,7 +68,30 @@ violations. Their rules live in `assignments/assignment-02/nbody/config/`
 and are derived from [gradle-java-qa](https://github.com/DanySK/gradle-java-qa).
 JaCoCo writes the test coverage report to `src/app/build/reports/jacoco/`.
 
+Assignment-03 has two projects. The PDF inventory is a Gradle build (Java 21)
+with one subproject for each approach; see
+[its README](assignments/assignment-03/pdfinventory/README.md) for details:
+
+```bash
+cd assignments/assignment-03/pdfinventory
+./gradlew :eventloop:run
+./gradlew :virtualthread:run
+./gradlew :reactive:run
+```
+
+The tic-tac-toe tournament has a version based on actors (Apache Pekko, Java 21),
+built with Gradle, and one based on synchronous message passing, written in Go
+(1.27.4 or later):
+
+```bash
+cd assignments/assignment-03/tournament
+./gradlew :actors:run
+cd src/channels
+go run .
+```
+
 The assignment-specific documentation is available in:
 
 - [`assignments/assignment-01/README.md`](assignments/assignment-01/README.md)
 - [`assignments/assignment-02/README.md`](assignments/assignment-02/README.md)
+- [`assignments/assignment-03/README.md`](assignments/assignment-03/README.md)

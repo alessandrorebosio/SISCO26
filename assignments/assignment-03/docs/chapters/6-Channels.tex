@@ -1,0 +1,132 @@
+\chapter{Torneo Tris: message passing sincrono}
+\label{chap:messaggi}
+
+% ======================================================
+%
+% 6.1 - STRATEGY
+%
+% ======================================================
+\section{Strategia adottata}
+\label{sec:messaggi_strategia}
+Nello \emph{scambio sincrono di messaggi}, realizzato in \textbf{Go}, i processi (\emph{goroutine}) non condividono memoria e comunicano solo tramite \emph{canali} non bufferizzati: invio e ricezione sono un \emph{rendez-vous}, e chi arriva per primo aspetta l'altro. La versione è organizzata come segue:
+\begin{enumerate}
+  \item \textbf{Un processo per ruolo}: ogni giocatore è una goroutine che vive finché resta in gara, ogni partita è gestita da una goroutine arbitro, e il coordinatore (\texttt{Play}) organizza i turni;
+  \item \textbf{Richiesta e risposta}: chi fa una richiesta invia nel messaggio anche il canale su cui attende la risposta, e la griglia (un array) viene passata per valore, quindi ogni giocatore ne riceve una copia;
+  \item \textbf{Sincronizzazione tra turni}: il coordinatore riceve esattamente un risultato per partita, e solo allora avvia il turno successivo.
+\end{enumerate}
+
+% ======================================================
+%
+% 6.2 - STRUCTURE
+%
+% ======================================================
+\section{Struttura}
+La \cref{fig:torneo_go_struttura} mostra le goroutine di un turno con quattro giocatori e i canali che le collegano.
+
+\begin{figure}[H]
+  \centering
+  \scalebox{0.9}{%
+    \begin{tikzpicture}[
+        proc/.style={draw, rounded corners=2pt, minimum height=0.8cm, minimum width=2.4cm, font=\small},
+        coordproc/.style={proc, fill=green!20, draw=green!50!black},
+        refproc/.style={proc, fill=blue!20, draw=blue!60!black},
+        playerproc/.style={proc, fill=orange!30, draw=orange!70!black},
+        msg/.style={-{Stealth}, thick},
+        ans/.style={msg, dashed},
+        ch/.style={font=\ttfamily\footnotesize, fill=white, inner sep=1.5pt}]
+      \node[coordproc] (coord) at (0, 0) {coordinator};
+      \node[refproc] (r1) at (-3.8, -2.2) {referee 1};
+      \node[refproc] (r2) at ( 3.8, -2.2) {referee 2};
+      \foreach \n/\x in {1/-5.9, 2/-2.1, 3/2.1, 4/5.9}
+        \node[playerproc] (p\n) at (\x, -4.4) {player \n};
+      % results
+      \draw[msg] (r1) -- node[ch] {results} (coord);
+      \draw[msg] (r2) -- node[ch] {results} (coord);
+      % referee <-> players
+      \foreach \r/\p in {r1/p1, r1/p2, r2/p3, r2/p4} {
+        \draw[msg] ([xshift=-3pt]\r.south) -- ([xshift=-3pt]\p.north);
+        \draw[ans] ([xshift=3pt]\p.north) -- ([xshift=3pt]\r.south);
+      }
+    \end{tikzpicture}}
+  \caption{Goroutine di un turno: le frecce tratteggiate sono le risposte.}
+  \label{fig:torneo_go_struttura}
+\end{figure}
+
+Ogni giocatore attende con una \texttt{select} su tre canali: \texttt{games} annuncia una nuova partita, a cui risponde con la strategia estratta; \texttt{turns} gli chiede una mossa; \texttt{quit} ne termina la goroutine, e il coordinatore lo chiude quando il giocatore viene eliminato.
+La strategia è quindi stato privato del giocatore, mentre la griglia appartiene al solo arbitro.
+La modalità \emph{smart} usa l'algoritmo \emph{minimax}.
+
+% ======================================================
+%
+% 6.3 - BEHAVIOUR
+%
+% ======================================================
+\section{Comportamento}
+L'arbitro sorteggia chi inizia e, a ogni partita, chiede ai due giocatori la strategia e poi le mosse in alternanza (\cref{fig:torneo_go_partita}).
+In caso di pareggio ripete la partita invertendo chi inizia; quando c'è un vincitore invia il risultato sul canale \texttt{results} e termina.
+
+\begin{figure}[H]
+  \centering
+  \scalebox{0.85}{%
+    \begin{tikzpicture}[
+        head/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.7cm, minimum width=2.4cm, font=\small},
+        life/.style={dashed, gray},
+        msg/.style={-{Stealth}, thick},
+        ans/.style={msg, dashed},
+        lab/.style={above, font=\ttfamily\footnotesize},
+        cond/.style={anchor=west, font=\small\itshape, fill=white, inner sep=1.5pt},
+        note/.style={anchor=north east, font=\small\itshape, fill=white, draw, rounded corners=2pt, inner sep=3pt}]
+      \foreach \name/\x/\text in {c/0/coordinator, a/3.8/referee, x/7.6/player X, o/11.4/player O} {
+        \node[head] (\name) at (\x, 0) {\text};
+        \draw[life] (\x, -0.35) -- (\x, -7.0);
+      }
+      % loop frames
+      \draw[rounded corners=2pt] (1.9, -0.45) rectangle (13.0, -5.95);
+      \node[note] at (13.0, -0.45) {repeat on tie, swapping X and O};
+      \draw[rounded corners=2pt] (2.3, -2.95) rectangle (12.6, -5.7);
+      \node[note] at (12.6, -2.95) {until the game is over};
+      % new game
+      \draw[msg] (3.8, -1.15) -- node[lab] {games} (7.6, -1.15);
+      \draw[ans] (7.6, -1.65) -- node[lab] {strategy} (3.8, -1.65);
+      \draw[msg] (3.8, -2.15) -- node[lab, pos=0.75] {games} (11.4, -2.15);
+      \draw[ans] (11.4, -2.65) -- node[lab, pos=0.25] {strategy} (3.8, -2.65);
+      % moves
+      \draw[msg] (3.8, -3.6) -- node[lab] {turns (board)} (7.6, -3.6);
+      \draw[ans] (7.6, -4.1) -- node[lab] {move} (3.8, -4.1);
+      \node[cond] at (4.0, -4.5) {if the game is not over};
+      \draw[msg] (3.8, -4.95) -- node[lab, pos=0.75] {turns (board)} (11.4, -4.95);
+      \draw[ans] (11.4, -5.45) -- node[lab, pos=0.25] {move} (3.8, -5.45);
+      % result
+      \node[cond] at (4.0, -6.3) {if there is a winner};
+      \draw[msg] (3.8, -6.75) -- node[lab] {results} (0, -6.75);
+    \end{tikzpicture}}
+  \caption{Messaggi scambiati in una partita; le frecce tratteggiate sono le risposte.}
+  \label{fig:torneo_go_partita}
+\end{figure}
+
+Il coordinatore riceve i risultati nell'ordine in cui le partite finiscono; il campo \texttt{slot} di ciascuno permette di riordinarli, così da mostrarli e comporre gli accoppiamenti successivi nello stesso ordine.
+Non ci può essere \emph{deadlock}: nel turno ogni giocatore è usato da un solo arbitro e gli risponde sempre, gli arbitri attendono solo i propri giocatori e il coordinatore, che riceve tutti i risultati.
+
+% ======================================================
+%
+% 6.4 - EXAMPLE PROGRAM
+%
+% ======================================================
+\section{Programma di esempio}
+Il programma di esempio riceve il numero di turni $m$ (3 di default): \texttt{go run .\ [m]}.
+Avvia le $2^m$ goroutine dei giocatori, stampa i risultati di ogni turno nell'ordine del tabellone e termina dopo aver proclamato il vincitore.
+Con otto giocatori produce:
+\begin{lstlisting}[style=terminal, basicstyle=\ttfamily\fontsize{8.6}{10.5}\selectfont]
+$ go run . 3
+@@Round 1
+@@  P2 (random) beats P1 (random) after 0 ties
+@@  P4 (smart) beats P3 (random) after 0 ties
+@@  P6 (random) beats P5 (random) after 0 ties
+@@  P7 (random) beats P8 (random) after 0 ties
+@@Round 2
+@@  P2 (random) beats P4 (random) after 0 ties
+@@  P6 (smart) beats P7 (random) after 0 ties
+@@Round 3
+@@  P6 (random) beats P2 (random) after 0 ties
+@@Winner: P6
+\end{lstlisting}

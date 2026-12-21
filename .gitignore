@@ -20,7 +20,7 @@ Thumbs.db
 *.fls
 *.log
 *.out
-*.synctex.gz
+*.synctex*
 *.synctex.blg
 *.toc
 

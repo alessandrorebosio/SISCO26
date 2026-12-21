@@ -1,0 +1,164 @@
+\chapter{Torneo Tris: message passing asincrono}
+\label{chap:actors}
+
+% ======================================================
+%
+% 5.1 - STRATEGY
+%
+% ======================================================
+\section{Strategia adottata}
+\label{sec:actors_strategia}
+Nel \emph{modello ad attori}, realizzato con \textbf{Apache Pekko}, ogni attore ha uno stato privato e una \emph{mailbox} FIFO, e processa un messaggio alla volta: non servono quindi lock sullo stato interno. L'invio è asincrono e non blocca il mittente, e gli attori sono eseguiti dal \emph{dispatcher} di Pekko su un piccolo pool di thread. La versione è organizzata come segue:
+\begin{enumerate}
+  \item \textbf{Un attore per ruolo}: ogni giocatore è un attore che vive finché resta in gara, ogni partita è gestita da un attore arbitro, e il coordinatore del torneo organizza i turni;
+  \item \textbf{Messaggi immutabili}: i messaggi sono \texttt{record} che implementano l'interfaccia comune \texttt{Message}, e la griglia è una struttura persistente, quindi viene inclusa nei messaggi e condivisa senza copie;
+  \item \textbf{Sincronizzazione tra turni}: il coordinatore riceve esattamente un risultato per partita, e solo allora avvia il turno successivo.
+\end{enumerate}
+
+% ======================================================
+%
+% 5.2 - STRUCTURE
+%
+% ======================================================
+\section{Struttura}
+La \cref{fig:torneo_attori_struttura} mostra gli attori di un turno con quattro giocatori e i messaggi che li collegano.
+
+\begin{figure}[H]
+  \centering
+  \scalebox{0.9}{%
+    \begin{tikzpicture}[
+        proc/.style={draw, rounded corners=2pt, minimum height=0.8cm, minimum width=2.4cm, font=\small},
+        coordproc/.style={proc, fill=green!20, draw=green!50!black},
+        refproc/.style={proc, fill=blue!20, draw=blue!60!black},
+        playerproc/.style={proc, fill=orange!30, draw=orange!70!black},
+        msg/.style={-{Stealth}, thick},
+        ch/.style={font=\ttfamily\footnotesize, fill=white, inner sep=1.5pt}]
+      \node[coordproc] (coord) at (0, 0) {tournament};
+      \node[refproc] (r1) at (-3.8, -2.2) {game 1};
+      \node[refproc] (r2) at ( 3.8, -2.2) {game 2};
+      \foreach \n/\x in {1/-5.9, 2/-2.1, 3/2.1, 4/5.9}
+        \node[playerproc] (p\n) at (\x, -4.4) {player \n};
+      % creation of the referees and results
+      \draw[msg, dashed] (coord.south west) -- node[ch, below right] {spawn} (r1.north east);
+      \draw[msg, dashed] (coord.south east) -- node[ch, below left] {spawn} (r2.north west);
+      \draw[msg] (r1.north) -- node[ch, above left] {GameOver} (coord.west);
+      \draw[msg] (r2.north) -- node[ch, above right] {GameOver} (coord.east);
+      % referee <-> players
+      \foreach \r/\p in {r1/p1, r1/p2, r2/p3, r2/p4} {
+        \draw[msg] ([xshift=-3pt]\r.south) -- ([xshift=-3pt]\p.north);
+        \draw[msg] ([xshift=3pt]\p.north) -- ([xshift=3pt]\r.south);
+      }
+      \node[ch, anchor=east, align=right] at (-5.15, -3.3) {StartGame\\Turn};
+      \node[ch, anchor=west] at (-2.7, -3.3) {Move};
+    \end{tikzpicture}}
+  \caption{Attori di un turno: le frecce tratteggiate sono le creazioni di attori figli, quelle continue i messaggi; il coordinatore ferma gli sconfitti con \texttt{getContext().stop}.}
+  \label{fig:torneo_attori_struttura}
+\end{figure}
+
+Il coordinatore è l'attore radice dell'\texttt{ActorSystem}: crea gli $N$ giocatori all'avvio e, a ogni turno, un arbitro per ogni coppia di vincitori.
+I messaggi (\cref{tab:torneo_attori_protocollo}) stanno nel package \texttt{actors.api}, gli attori in \texttt{actors.core}, e il dominio di gioco (\texttt{game.api}, \texttt{game.core}) è indipendente da Pekko.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}llp{6.4cm}@{}}
+    \toprule
+    \textbf{Messaggio} & \textbf{Da $\rightarrow$ a} & \textbf{Contenuto} \\
+    \midrule
+    \texttt{StartGame} & arbitro $\rightarrow$ giocatore & segno assegnato e riferimento all'arbitro \\
+    \texttt{Turn} & arbitro $\rightarrow$ giocatore & griglia corrente \\
+    \texttt{Move} & giocatore $\rightarrow$ arbitro & cella scelta e nome della strategia usata \\
+    \texttt{GameOver} & arbitro $\rightarrow$ coordinatore & indice della partita, vincitore e sconfitto con le rispettive strategie, numero di pareggi \\
+    \bottomrule
+  \end{tabular}
+  \caption{Messaggi scambiati tra gli attori.}
+  \label{tab:torneo_attori_protocollo}
+\end{table}
+
+Il giocatore è puramente reattivo: a \texttt{StartGame} memorizza segno e arbitro ed estrae la strategia; a ogni \texttt{Turn} calcola la mossa e risponde con \texttt{Move}.
+La strategia è quindi stato privato del giocatore, mentre la griglia appartiene al solo arbitro.
+La modalità \emph{smart} usa l'algoritmo \emph{minimax}.
+
+% ======================================================
+%
+% 5.3 - BEHAVIOUR
+%
+% ======================================================
+\section{Comportamento}
+L'arbitro avvia ogni partita inviando \texttt{StartGame} a entrambi i giocatori e poi alterna \texttt{Turn} e \texttt{Move}, ignorando le mosse che non provengono dal giocatore di turno (\cref{fig:torneo_attori_partita}).
+In caso di pareggio incrementa il contatore dei pareggi e ripete la partita scambiando i segni; quando c'è un vincitore invia \texttt{GameOver} al coordinatore e termina.
+
+\begin{figure}[H]
+  \centering
+  \scalebox{0.95}{%
+    \begin{tikzpicture}[
+        head/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=0.7cm, minimum width=2.4cm, font=\small},
+        life/.style={dashed, gray},
+        msg/.style={-{Stealth}, thick},
+        lab/.style={above, font=\ttfamily\footnotesize},
+        cond/.style={anchor=west, font=\small\itshape, fill=white, inner sep=1.5pt},
+        note/.style={anchor=north east, font=\small\itshape, fill=white, draw, rounded corners=2pt, inner sep=3pt},
+        stopped/.style={very thick}]
+      \foreach \name/\x/\text in {c/0/tournament, a/3.8/game, x/7.6/player X, o/11.4/player O}
+        \node[head] (\name) at (\x, 0) {\text};
+      \draw[life] (0, -0.35) -- (0, -7.75);
+      \draw[life] (3.8, -0.35) -- (3.8, -7.1);
+      \draw[life] (7.6, -0.35) -- (7.6, -7.75);
+      \draw[life] (11.4, -0.35) -- (11.4, -7.75);
+      % creation of the referee
+      \draw[msg, dashed] (0, -0.75) -- node[lab] {spawn} (3.8, -0.75);
+      % loop frame
+      \draw[rounded corners=2pt] (1.9, -1.05) rectangle (13.0, -6.05);
+      \node[note] at (13.0, -1.05) {repeat on tie, swapping X and O};
+      % new game
+      \draw[msg] (3.8, -1.75) -- node[lab] {StartGame} (7.6, -1.75);
+      \draw[msg] (3.8, -2.25) -- node[lab, pos=0.75] {StartGame} (11.4, -2.25);
+      % moves
+      \draw[msg] (3.8, -2.75) -- node[lab] {Turn (board)} (7.6, -2.75);
+      \draw[msg] (7.6, -3.25) -- node[lab] {Move} (3.8, -3.25);
+      \draw[msg] (3.8, -3.75) -- node[lab, pos=0.75] {Turn (board)} (11.4, -3.75);
+      \draw[msg] (11.4, -4.25) -- node[lab, pos=0.25] {Move} (3.8, -4.25);
+      \node[fill=white, inner sep=1pt] at (3.8, -4.65) {$\vdots$};
+      \node[cond] at (4.1, -4.65) {moves alternate until the game is over};
+      \draw[msg] (7.6, -5.3) -- node[lab] {Move} (3.8, -5.3);
+      \node[cond] at (4.0, -5.7) {if the board is full: count the tie};
+      % result
+      \node[cond] at (4.0, -6.4) {if there is a winner};
+      \draw[msg] (3.8, -6.85) -- node[lab] {GameOver} (0, -6.85);
+      \draw[msg, dashed] (0, -7.5) -- node[lab, pos=0.75] {stop} (11.4, -7.5);
+      % stopped actors
+      \foreach \x/\y in {3.8/-7.1, 11.4/-7.75} {
+        \draw[stopped] (\x-0.15, \y-0.15) -- (\x+0.15, \y+0.15);
+        \draw[stopped] (\x-0.15, \y+0.15) -- (\x+0.15, \y-0.15);
+      }
+    \end{tikzpicture}}
+  \caption{Messaggi scambiati in una partita; le croci indicano l'arresto dell'arbitro e dello sconfitto, fermato dal coordinatore.}
+  \label{fig:torneo_attori_partita}
+\end{figure}
+
+Il coordinatore riceve i \texttt{GameOver} nell'ordine in cui le partite finiscono e ferma subito lo sconfitto; il campo \texttt{matchIndex} di ciascuno permette di riordinarli, così da mostrarli e comporre gli accoppiamenti successivi nello stesso ordine.
+Non ci può essere \emph{deadlock}: l'invio non è bloccante e ogni attore agisce solo reagendo a un messaggio, quindi non esistono attese circolari. Inoltre Pekko garantisce l'ordine dei messaggi tra una stessa coppia di attori, per cui \texttt{StartGame} precede sempre il primo \texttt{Turn}.
+
+% ======================================================
+%
+% 5.4 - EXAMPLE PROGRAM
+%
+% ======================================================
+\section{Programma di esempio}
+Il programma di esempio riceve il numero di turni $m$, da 1 a 10 (3 di default): \texttt{./gradlew :actors:run --args=[m]}.
+Crea l'\texttt{ActorSystem} con il coordinatore come attore radice, che genera i $2^m$ giocatori, stampa i risultati di ogni turno nell'ordine del tabellone e termina il sistema dopo aver proclamato il vincitore.
+Con otto giocatori produce:
+\begin{lstlisting}[style=terminal, basicstyle=\ttfamily\fontsize{8.6}{10.5}\selectfont]
+$ ./gradlew :actors:run --args=3
+@@Round 1
+@@  P1 (smart) beats P2 (random) after 0 ties
+@@  P4 (random) beats P3 (random) after 0 ties
+@@  P5 (smart) beats P6 (random) after 0 ties
+@@  P7 (smart) beats P8 (random) after 1 ties
+@@Round 2
+@@  P1 (random) beats P4 (random) after 1 ties
+@@  P5 (smart) beats P7 (random) after 0 ties
+@@Round 3
+@@  P1 (smart) beats P5 (random) after 0 ties
+@@Winner: P1
+\end{lstlisting}
